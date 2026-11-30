@@ -1,19 +1,20 @@
-# Daily question refresh (until Exam 5 on Nov 30, 2026)
+# Nightly question refresh (until the Final on Dec 8, 2026)
 
 Each run ADDS a new set of questions; nothing is deleted. The site serves the newest set first
 (unseen questions first, ties go to the newest `v`), so the study room feels brand new each day.
 
-## Rotation (America/New_York date of the run)
-| Date | Exams |
+## Final-exam rotation (2 AM America/New_York, alternating nightly)
+| Date | Group |
 |---|---|
-| Mon 11/23 | Exam 5 + Exam 1 |
-| Tue 11/24 | Exam 5 + Exam 2 |
-| Wed 11/25 | Exam 5 + Exam 3 |
-| Thu 11/26 | Exam 5 + Exam 4 |
-| Fri 11/27 | Exam 5 + Exam 1 |
-| Sat 11/28 | Exam 5 + Exam 2 |
-| Sun 11/29 | Exam 5 + Exam 3 |
-After 11/29: do nothing.
+| Mon 11/30 | ODD: Exam 1 + Exam 3 + Exam 5 |
+| 12/1, 12/3, 12/5, 12/7 | EVEN: Exam 2 + Exam 4 + Med Pass |
+| 12/2, 12/4, 12/6, 12/8 | ODD: Exam 1 + Exam 3 + Exam 5 |
+After 12/8: do nothing.
+
+"Med Pass" = an extra set for the pharmacology lectures not already in Exams 2/4: `resp` (Exam 1), `e3w71` (Exam 3),
+`e5imm` (Exam 5). Med Pass itself (`medpass.html`) builds its quizzes from drug data, so it has no bank to refresh.
+
+(Earlier schedule, 11/23–11/29: Exam 5 + one other exam daily.)
 
 ## How to write a set
 1. `python3 src/tools/topic_ref.py --list` shows topics per exam. `python3 src/tools/topic_ref.py <topic>` prints that
