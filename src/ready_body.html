@@ -1,0 +1,292 @@
+<style>
+/* readiness page */
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+@media (max-width:640px){.hero{grid-template-columns:1fr;justify-items:start}}
+.ring{position:relative;width:170px;height:170px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .pct{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .pct b{font-family:var(--f-display);font-weight:800;font-size:46px;line-height:1}
+.ring .pct span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.stackbar{display:flex;height:16px;border-radius:6px;overflow:hidden;background:var(--sunk)}
+.stackbar i{display:block;height:100%}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.counts div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.counts b{font-family:var(--f-display);font-size:24px;display:block}
+.counts span{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.conf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:520px){.conf{grid-template-columns:1fr}}
+.conf .btn{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.2}
+.conf .btn small{font-weight:400;font-size:13px;color:var(--muted)}
+.conf .btn:disabled{opacity:.45;cursor:not-allowed}
+.conf .know{border-color:var(--ok)} .conf .think{border-color:var(--amber)} .conf .guess{border-color:var(--line)}
+.lect{display:grid;grid-template-columns:minmax(0,1fr) 120px 48px;gap:10px;align-items:center;font-size:15px;padding:4px 0}
+.lect .track{height:10px}
+details.ex{border-top:1px solid var(--line);padding:10px 0}
+details.ex summary{cursor:pointer;list-style:none}
+details.ex summary::-webkit-details-marker{display:none}
+.exrow{display:grid;grid-template-columns:70px minmax(0,1fr) 48px;gap:12px;align-items:center}
+.exrow .track{height:14px}
+.weak li{margin:4px 0}
+textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-height:90px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
+.status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+</style>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><b>Study Room</b><span class="muted">· Final Readiness</span></div>
+    <div class="row" style="gap:6px"><span id="hdrPct" class="pill accent"></span><a class="linkbtn" href="index.html">Back to Study Room</a></div>
+  </div>
+  <section id="scr" aria-live="polite"></section>
+</div>
+<script src="questions.js"></script>
+<script>
+/* ============ FINAL READINESS ============
+   Unit of knowledge = one concept (lecture topic + concept), not one question.
+   You rate your confidence before you see the answer:
+     Right + "Know it"  -> up one level. Level 1 -> 2 (mastered) only if 8+ other answers came in between.
+     Right + "Think so" -> no level up (a mastered concept drops to 1: not solid yet).
+     Right + "Guessing" -> a lucky guess counts like a miss: down one level.
+     Wrong              -> back to level 0. Wrong + "Know it" = danger zone (confident but wrong).
+   Readiness = weighted average over every concept: mastered 100%, learning 50%, else 0. Key concepts count double. */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const letter = i => String.fromCharCode(65 + i);
+const isHi = (t, c) => !!(HI[t] && HI[t].includes(c));
+const GAP = 8, KEY = "pn3ready_v1";
+const BYC = {};
+BANK.forEach(q => { if (q.type === "num") return; const k = q.t + "|" + q.c; (BYC[k] = BYC[k] || []).push(q); });
+const EXAM_OF = {}; EXAMS.forEach(e => e.topics.forEach(t => EXAM_OF[t] = e.id));
+const ALL = [];
+EXAMS.forEach(e => e.topics.forEach(t => Object.keys(CONCEPTS[t] || {}).forEach(c => { if (BYC[t + "|" + c]) ALL.push(t + "|" + c); })));
+const tOf = k => k.split("|")[0], cOf = k => k.split("|")[1];
+const W = k => isHi(tOf(k), cOf(k)) ? 2 : 1;
+const cname = k => (CONCEPTS[tOf(k)] || {})[cOf(k)] || cOf(k);
+
+function blank(){ return { v: 1, step: 0, c: {}, seen: {}, recent: [], scope: EXAMS.map(e => e.id), stats: { n: 0 } }; }
+function load(){ try{ const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return Object.assign(blank(), s); }catch(e){} return blank(); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(ST)); }catch(e){} }
+let ST = load();
+const V = { view: "home", q: null, k: null, order: null, pick: null, res: null, msg: "" };
+
+/* ---------- scoring ---------- */
+const val = x => !x || x.danger ? 0 : x.lv === 2 ? 1 : x.lv === 1 ? 0.5 : 0;
+function cat(x){ if (!x) return "new"; if (x.danger) return "danger"; return x.lv === 2 ? "mast" : x.lv === 1 ? "learn" : "miss"; }
+function score(keys){ let s = 0, w = 0; keys.forEach(k => { const ww = W(k); w += ww; s += ww * val(ST.c[k]); }); return w ? s / w : 0; }
+function counts(keys){ const o = { mast: 0, learn: 0, miss: 0, danger: 0, new: 0 }; keys.forEach(k => o[cat(ST.c[k])]++); return o; }
+const pct = x => Math.round(x * 100);
+const inScope = () => ALL.filter(k => ST.scope.includes(EXAM_OF[tOf(k)]));
+
+/* ---------- what to ask next ---------- */
+const rand = a => a[Math.floor(Math.random() * a.length)];
+const oldest = (a, f) => a.slice().sort((x, y) => f(ST.c[x]) - f(ST.c[y]))[0];
+function nextConcept(){
+  const pool = inScope(), step = ST.step, recent = new Set(ST.recent);
+  const by = f => pool.filter(k => !recent.has(k) && f(ST.c[k]));
+  const mast = by(x => x && x.lv === 2 && !x.danger);
+  if (mast.length && Math.random() < 0.1) return rand(mast);                       // surprise re-check
+  const danger = by(x => x && x.danger && step - x.last >= 3);
+  if (danger.length) return oldest(danger, x => x.last);                          // fix confident mistakes first
+  const due = by(x => x && !x.danger && x.lv === 1 && step - x.at >= GAP);
+  if (due.length) return oldest(due, x => x.at);                                  // second confirmation
+  const missed = by(x => x && !x.danger && x.lv === 0 && step - x.last >= 4);
+  const unseen = by(x => !x);
+  if (missed.length && (!unseen.length || Math.random() < 0.5)) return oldest(missed, x => x.last);
+  if (unseen.length){ const hi = unseen.filter(k => W(k) === 2); return rand(hi.length && Math.random() < 0.6 ? hi : unseen); }
+  const rest = by(x => !(x && x.lv === 2 && !x.danger));
+  if (rest.length) return oldest(rest, x => x.last);
+  return mast.length ? rand(mast) : rand(pool);
+}
+function questionFor(k){
+  const x = ST.c[k], qs = BYC[k].filter(q => !x || q.id !== x.lq || BYC[k].length === 1);
+  const min = Math.min(...qs.map(q => ST.seen[q.id] || 0));
+  return rand(qs.filter(q => (ST.seen[q.id] || 0) === min));
+}
+function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function grade(q, a){
+  if (q.type === "mc") return a === q.a;
+  if (!Array.isArray(a)) return false;
+  const s = [...a].sort((x, y) => x - y), k = [...q.a].sort((x, y) => x - y);
+  return s.length === k.length && s.every((v, i) => v === k[i]);
+}
+
+/* ---------- answering ---------- */
+function startQ(){
+  const pool = inScope(); if (!pool.length){ V.view = "home"; render(); return; }
+  V.k = nextConcept(); V.q = questionFor(V.k); V.order = shuffle(V.q.o.map((_, i) => i));
+  V.pick = V.q.type === "sata" ? [] : null; V.res = null; V.view = "q"; render(); scrollTo(0, 0);
+}
+function submit(conf){
+  const q = V.q, k = V.k, ok = grade(q, V.pick);
+  const x = ST.c[k] || { lv: 0, at: -99, last: 0, n: 0, danger: false, lq: null };
+  const before = cat(ST.c[k]), wasDanger = x.danger;
+  ST.step++; x.n++; x.last = ST.step; x.lq = q.id; ST.seen[q.id] = (ST.seen[q.id] || 0) + 1; ST.stats.n++;
+  let note, tone;
+  if (ok && conf === "know"){
+    x.danger = false;
+    if (x.lv === 0){ x.lv = 1; x.at = ST.step; note = wasDanger ? "Fixed! Out of the danger zone. Get it right once more, later, to master it." : "Learning (1 of 2). It'll come back later on a different question; get that right too and it's mastered."; tone = "ok"; }
+    else if (x.lv === 1){ if (ST.step - x.at > GAP){ x.lv = 2; note = "Mastered. This concept now skips your study queue (with an occasional surprise re-check)."; tone = "ok"; } else { note = "Right, but too soon after the last time to count twice. It'll come back after a few other questions."; tone = "amber"; } }
+    else { note = "Re-check passed. Still mastered."; tone = "ok"; }
+  } else if (ok && conf === "think"){
+    if (x.lv === 2){ x.lv = 1; x.at = ST.step; note = "Right, but not sure, so it drops back to Learning."; }
+    else note = "Right, but you weren't sure, so it doesn't level up. It'll come back.";
+    tone = "amber";
+  } else if (ok){
+    x.lv = Math.max(0, x.lv - 1); if (x.lv === 1) x.at = ST.step;
+    note = "Lucky guess. A guess doesn't count as knowing it, so this concept stays in your queue."; tone = "amber";
+  } else {
+    x.lv = 0;
+    if (conf === "know"){ x.danger = true; note = "Danger zone: you were sure, but it's wrong. This is the most important kind of miss to fix. It'll come back first."; tone = "bad"; }
+    else { note = "Back to Not yet. A fresh question on this concept will come back in a few questions."; tone = "bad"; }
+  }
+  ST.c[k] = x;
+  ST.recent = [k].concat(ST.recent).slice(0, 4);
+  save();
+  V.res = { ok, conf, note, tone, before, after: cat(x) };
+  V.view = "rev"; render(); scrollTo(0, 0);
+}
+
+/* ---------- views ---------- */
+const CAT = { mast: ["Mastered", "var(--ok)"], learn: ["Learning", "var(--amber)"], danger: ["Danger zone", "var(--bad)"], miss: ["Not yet", "var(--muted)"], new: ["Not tried", "var(--line)"] };
+function ring(p){ const r = 70, C = 2 * Math.PI * r;
+  return `<div class="ring"><svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--sunk)" stroke-width="16"/>${p > 0.005 ? `<circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--accent)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C * p} ${C}"/>` : ""}</svg><div class="pct"><div><b>${pct(p)}%</b><span>ready for the Final</span></div></div></div>`; }
+function stackbar(keys){ const c = counts(keys), n = keys.length || 1;
+  return `<div class="stackbar" role="img" aria-label="${["mast","learn","danger","miss"].map(x => c[x] + " " + CAT[x][0]).join(", ")}">${["mast","learn","danger","miss"].map(x => `<i style="width:${100 * c[x] / n}%;background:${CAT[x][1]}"></i>`).join("")}</div>`; }
+function countTiles(keys){ const c = counts(keys);
+  return `<div class="counts">${["mast","learn","danger","miss","new"].map(x => `<div><b>${c[x]}</b><span><i class="dot" style="background:${CAT[x][1]}"></i>${CAT[x][0]}</span></div>`).join("")}</div>`; }
+function examBlock(e){
+  const keys = ALL.filter(k => EXAM_OF[tOf(k)] === e.id); if (!keys.length) return "";
+  const p = score(keys);
+  const lects = e.topics.filter(t => keys.some(k => tOf(k) === t)).map(t => { const tk = keys.filter(k => tOf(k) === t), tp = score(tk);
+    const weak = tk.filter(k => cat(ST.c[k]) === "danger");
+    return `<div class="lect"><span>${esc(TOPICS[t])}${weak.length ? ` <span class="pill bad">${weak.length} danger</span>` : ""}</span><div class="track"><div class="fill" style="width:${pct(tp)}%;background:var(--accent)"></div></div><span class="mono" style="text-align:right">${pct(tp)}%</span></div>`; }).join("");
+  return `<details class="ex"><summary><div class="exrow"><b>${esc(e.name)}</b>${stackbar(keys)}<span class="mono" style="text-align:right">${pct(p)}%</span></div></summary><div class="stack" style="gap:2px;margin-top:10px">${lects}</div></details>`;
+}
+function vHome(){
+  const all = ALL, p = score(all), c = counts(all), started = ST.stats.n > 0;
+  const danger = all.filter(k => cat(ST.c[k]) === "danger"), tried = all.filter(k => ST.c[k]);
+  const chips = EXAMS.filter(e => ALL.some(k => EXAM_OF[tOf(k)] === e.id)).map(e => `<button class="chip" data-act="scope" data-ex="${e.id}" aria-pressed="${ST.scope.includes(e.id)}">${esc(e.name)}</button>`).join("");
+  const scopeP = inScope();
+  return `<div class="stack" style="gap:18px">
+  <div class="card hero">${ring(p)}<div class="stack" style="gap:10px">
+    <h1 style="font-size:clamp(26px,4vw,38px)">${started ? (p >= 0.85 ? "You're in great shape." : p >= 0.6 ? "Getting there. Keep going." : "Let's build this number up.") : "How ready are you for the Final?"}</h1>
+    <p class="muted" style="max-width:60ch">${started ? `You've truly mastered <b>${c.mast}</b> of ${all.length} concepts${c.learn ? ` and are partway on ${c.learn} more` : ""}. ${c.new ? `${c.new} concepts haven't come up yet, and they count as 0% until they do.` : ""}` : `Answer questions and rate how sure you are <b>before</b> you see the answer. Only answers you're sure of and get right count, so lucky guesses can't inflate the number. Concepts you've mastered drop out of the queue.`}</p>
+    ${stackbar(all)}
+    ${tried.length >= 5 ? `<p style="font-size:15px">Of the ${tried.length} concepts you've tried so far, you know <b>${pct(score(tried))}%</b>. That's roughly where you'd land if the rest go the same way.</p>` : ""}
+  </div></div>
+  <div class="card stack" style="gap:14px">
+    <div class="eyebrow">Study from</div>
+    <div class="chips">${chips}</div>
+    <div class="row"><button class="btn primary big" data-act="go" ${scopeP.length ? "" : "disabled"}>${started ? "Keep studying" : "Start"}</button>
+    <span class="muted" style="font-size:15px">${scopeP.length ? `${pct(score(scopeP))}% ready in this selection · ${counts(scopeP).mast}/${scopeP.length} concepts mastered` : "Pick at least one exam."}</span></div>
+  </div>
+  ${countTiles(all)}
+  ${danger.length ? `<div class="card stack" style="gap:8px"><div class="eyebrow" style="color:var(--bad)">Danger zone: sure but wrong</div><ul class="weak" style="margin:0;padding-left:20px">${danger.slice(0, 12).map(k => `<li>${esc(cname(k))} <span class="muted" style="font-size:14px">· ${esc(TOPICS[tOf(k)])}</span></li>`).join("")}${danger.length > 12 ? `<li class="muted">…and ${danger.length - 12} more</li>` : ""}</ul><p class="muted" style="font-size:14px">These come up first when you study.</p></div>` : ""}
+  <div class="card stack" style="gap:4px"><div class="eyebrow">By exam · tap one to see each lecture</div>${EXAMS.map(examBlock).join("")}</div>
+  <details class="card"><summary style="cursor:pointer;font-weight:700">How the percentage works</summary><div class="stack" style="gap:8px;margin-top:10px;max-width:70ch">
+    <p>Every concept from Exams 1 to 5 (${all.length} total) is worth points. <b>Key concepts count double.</b></p>
+    <p><b>Mastered = 100%.</b> You got it right while sure ("Know it") twice, on two different questions, with at least ${GAP} other questions in between, so short-term memory doesn't count.</p>
+    <p><b>Learning = 50%.</b> Right while sure once.</p>
+    <p><b>Not yet, Danger zone or Not tried = 0%.</b></p>
+    <p>Right but "Think so" doesn't move it up. Right but "Guessing" counts like a miss. Wrong sends it back to 0. Wrong while sure puts it in the <b>danger zone</b> so it comes back first.</p>
+    <p>About 1 in 10 questions re-checks something you've mastered. Miss it and the number drops, so it stays honest.</p>
+  </div></details>
+  <details class="card"><summary style="cursor:pointer;font-weight:700">Move progress to another device</summary><div class="stack" style="gap:10px;margin-top:10px">
+    <p class="muted">Progress is saved in this browser only. To continue on your phone or laptop, copy this code there and paste it below.</p>
+    <div class="row"><button class="btn" data-act="exp">Make my backup code</button><span id="expNote" class="muted" style="font-size:14px"></span></div>
+    <textarea id="expBox" readonly hidden></textarea>
+    <textarea id="impBox" placeholder="Paste a backup code here"></textarea>
+    <div class="row"><button class="btn" data-act="imp">Load this code</button><span id="impNote" style="font-size:14px"></span></div>
+    <hr style="border:0;border-top:1px solid var(--line);width:100%">
+    <div class="row"><button class="btn danger" data-act="reset">Erase my progress</button></div>
+  </div></details>
+  </div>`;
+}
+function optHTML(q, reveal){
+  const keys = q.type === "mc" ? [q.a] : q.a, picked = q.type === "mc" ? (V.pick == null ? [] : [V.pick]) : V.pick;
+  return `<div class="opts">${V.order.map((o, pos) => { const on = picked.includes(o);
+    let cls = "opt" + (q.type === "sata" ? " sata" : "");
+    if (reveal){ if (keys.includes(o)) cls += " right"; else if (on) cls += " wrongpick"; }
+    return `<button class="${cls}" data-act="opt" data-o="${o}" aria-pressed="${on}" ${reveal ? "disabled" : ""}><span class="k">${letter(pos)}</span><span class="tx">${esc(q.o[o])}</span>${reveal && on ? `<span class="picks"><span class="pill">your pick</span></span>` : ""}</button>`; }).join("")}</div>`;
+}
+function whyHTML(q){
+  if (!q.w || !q.w.length) return "";
+  const keys = q.type === "mc" ? [q.a] : q.a, wrong = q.o.map((_, i) => i).filter(i => !keys.includes(i)), why = {};
+  wrong.forEach((i, n) => { if (q.w[n]) why[i] = q.w[n]; });
+  const items = V.order.map((o, pos) => why[o] ? `<li><b>${letter(pos)}.</b> <span class="opt-t">${esc(q.o[o])}</span> — ${esc(why[o])}</li>` : "").filter(Boolean).join("");
+  return items ? `<div class="why"><h4>${q.type === "sata" ? "Why the others don't belong" : "Why the other choices are wrong"}</h4><ul>${items}</ul></div>` : "";
+}
+function qHead(){
+  const k = V.k, x = ST.c[k], c = cat(x);
+  return `<div class="qhead"><div class="status"><span class="eyebrow">${esc(EXAMS.find(e => e.id === EXAM_OF[tOf(k)]).name)} · ${esc(TOPICS[tOf(k)])}</span>${isHi(tOf(k), cOf(k)) ? `<span class="pill accent">Key concept</span>` : ""}</div>
+  <span class="pill" style="color:${CAT[c][1] === "var(--line)" ? "var(--muted)" : CAT[c][1]}">${CAT[c][0]}</span></div>`;
+}
+function vQ(){
+  const q = V.q, has = q.type === "sata" ? V.pick.length > 0 : V.pick != null;
+  return `<div class="card stack" style="gap:16px">${qHead()}
+    <div class="stem">${esc(q.q)}</div>${q.type === "sata" && !/select all/i.test(q.q) ? `<p class="muted" style="margin-top:-8px">Select all that apply.</p>` : ""}
+    ${optHTML(q, false)}
+    <div class="stack" style="gap:8px"><div class="eyebrow">How sure are you? Be honest. This submits your answer.</div>
+    <div class="conf">
+      <button class="btn know" data-act="conf" data-c="know" ${has ? "" : "disabled"}>I know it<small>I could explain why</small></button>
+      <button class="btn think" data-act="conf" data-c="think" ${has ? "" : "disabled"}>I think so<small>Fairly sure, not 100%</small></button>
+      <button class="btn guess" data-act="conf" data-c="guess" ${has ? "" : "disabled"}>Guessing<small>Narrowed it down at best</small></button>
+    </div></div>
+  </div>
+  <div class="row" style="justify-content:space-between"><button class="linkbtn" data-act="home">Done for now · see my progress</button><span class="muted mono" style="font-size:13px">${ST.stats.n} answered</span></div>`;
+}
+function vRev(){
+  const q = V.q, R = V.res;
+  const confT = { know: "I know it", think: "I think so", guess: "Guessing" }[R.conf];
+  const moved = R.before !== R.after ? `<span class="pill">${CAT[R.before][0]}</span> → <span class="pill ${R.tone}">${CAT[R.after][0]}</span>` : `<span class="pill ${R.tone}">${CAT[R.after][0]}</span>`;
+  return `<div class="card stack" style="gap:16px">${qHead()}
+    <div class="row" style="justify-content:space-between"><div class="verdict ${R.ok ? "ok" : "bad"}">${R.ok ? "Correct" : "Not quite"}</div><span class="muted" style="font-size:15px">You said: <b>${confT}</b></span></div>
+    <div class="banner stack" style="gap:6px;${R.tone === "bad" ? "background:var(--bad-soft);border-color:var(--bad)" : R.tone === "ok" ? "background:var(--ok-soft);border-color:var(--ok)" : ""}"><div class="status"><b>${esc(cname(V.k))}</b> ${moved}</div><p>${esc(R.note)}</p></div>
+    <div class="stem" style="font-size:clamp(18px,2.2vw,24px)">${esc(q.q)}</div>
+    ${optHTML(q, true)}
+    <div class="rationale">${esc(q.r)}</div>
+    ${whyHTML(q)}
+    <div class="row"><button class="btn primary big" data-act="next" id="nextBtn">Next question</button><button class="btn ghost" data-act="home">Done for now</button></div>
+  </div>`;
+}
+function render(){
+  const el = $("#scr");
+  el.innerHTML = V.view === "q" ? vQ() : V.view === "rev" ? vRev() : vHome();
+  $("#hdrPct").textContent = `${pct(score(ALL))}% ready`;
+  if (V.view === "rev"){ const b = $("#nextBtn"); if (b) b.focus({ preventScroll: true }); }
+}
+
+/* ---------- backup code ---------- */
+function exportCode(){
+  const c = {}; Object.keys(ST.c).forEach(k => { const x = ST.c[k]; c[k] = [x.lv, x.at, x.last, x.n, x.danger ? 1 : 0]; });
+  return "PN3R1." + btoa(unescape(encodeURIComponent(JSON.stringify({ s: ST.step, n: ST.stats.n, c }))));
+}
+function importCode(code){
+  const m = String(code).trim().match(/^PN3R1\.(.+)$/s); if (!m) throw 0;
+  const d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s+/g, "")))));
+  const ns = blank(); ns.step = d.s; ns.stats.n = d.n; ns.scope = ST.scope;
+  Object.keys(d.c).forEach(k => { const a = d.c[k]; if (ALL.includes(k)) ns.c[k] = { lv: a[0], at: a[1], last: a[2], n: a[3], danger: !!a[4], lq: null }; });
+  return ns;
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const act = b.dataset.act;
+  if (act === "opt"){ const o = +b.dataset.o; if (V.q.type === "sata"){ V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); } else V.pick = o; render(); }
+  else if (act === "conf") submit(b.dataset.c);
+  else if (act === "next" || act === "go") startQ();
+  else if (act === "home"){ V.view = "home"; render(); scrollTo(0, 0); }
+  else if (act === "scope"){ const ex = b.dataset.ex; ST.scope = ST.scope.includes(ex) ? ST.scope.filter(x => x !== ex) : ST.scope.concat(ex); save(); render(); }
+  else if (act === "exp"){ const box = $("#expBox"); box.value = exportCode(); box.hidden = false; box.select();
+    const n = $("#expNote"); if (navigator.clipboard) navigator.clipboard.writeText(box.value).then(() => n.textContent = "Copied. Paste it on your other device.", () => n.textContent = "Select the code below and copy it."); else n.textContent = "Select the code below and copy it."; }
+  else if (act === "imp"){ const n = $("#impNote"); try{ const ns = importCode($("#impBox").value);
+      if (!confirm("Replace the progress on this device with the pasted code?")) return; ST = ns; save(); render(); }
+    catch(err){ n.textContent = "That code didn't work. Copy the whole thing and try again."; n.style.color = "var(--bad)"; } }
+  else if (act === "reset"){ if (confirm("Erase all readiness progress on this device? This can't be undone.")){ ST = blank(); save(); render(); } }
+});
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (V.view === "q"){ const n = parseInt(e.key, 10);
+    if (n >= 1 && n <= V.order.length){ const o = V.order[n - 1]; if (V.q.type === "sata") V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); else V.pick = o; render(); } }
+});
+render();
+</script>
