@@ -117,7 +117,7 @@ function startQ(){
 function submit(conf){
   const q = V.q, k = V.k, ok = grade(q, V.pick);
   const x = ST.c[k] || { lv: 0, at: -99, last: 0, n: 0, danger: false, lq: null };
-  const before = cat(ST.c[k]), wasDanger = x.danger;
+  const before = cat(ST.c[k]), wasDanger = x.danger, prev = ST.c[k] ? Object.assign({}, ST.c[k]) : null;
   ST.step++; x.n++; x.last = ST.step; x.lq = q.id; ST.seen[q.id] = (ST.seen[q.id] || 0) + 1; ST.stats.n++;
   let note, tone;
   if (ok && conf === "know"){
@@ -140,8 +140,20 @@ function submit(conf){
   ST.c[k] = x;
   ST.recent = [k].concat(ST.recent).slice(0, 4);
   save();
-  V.res = { ok, conf, note, tone, before, after: cat(x) };
+  V.res = { ok, conf, note, tone, before, after: cat(x), prev };
   V.view = "rev"; render(); scrollTo(0, 0);
+}
+
+/* "I misread / misclicked": undo the penalty, give no credit. The concept goes back to where it was
+   and returns in a few questions on a different question, so you still have to show you know it. */
+function override(){
+  const R = V.res, k = V.k; if (!R || R.ok || R.undone) return;
+  const p = R.prev ? Object.assign({}, R.prev) : { lv: 0, at: -99, n: 0, danger: false };
+  p.last = ST.step; p.lq = V.q.id; p.n = (ST.c[k] || {}).n || p.n;
+  ST.c[k] = p; ST.stats.ov = (ST.stats.ov || 0) + 1; save();
+  R.undone = true; R.after = cat(p); R.tone = "amber";
+  R.note = "Undone. No penalty, and no credit either. A different question on this concept will come back in a few questions so you can prove it.";
+  render();
 }
 
 /* ---------- views ---------- */
@@ -187,6 +199,7 @@ function vHome(){
     <p><b>Learning = 50%.</b> Right while sure once.</p>
     <p><b>Not yet, Danger zone or Not tried = 0%.</b></p>
     <p>Right but "Think so" doesn't move it up. Right but "Guessing" counts like a miss. Wrong sends it back to 0. Wrong while sure puts it in the <b>danger zone</b> so it comes back first.</p>
+    <p>Misread or misclicked? Tap <b>I knew this</b> after a wrong answer. It undoes the penalty but gives no credit, and the concept comes back soon on a different question.</p>
     <p>About 1 in 10 questions re-checks something you've mastered. Miss it and the number drops, so it stays honest.</p>
   </div></details>
   <details class="card"><summary style="cursor:pointer;font-weight:700">Move progress to another device</summary><div class="stack" style="gap:10px;margin-top:10px">
@@ -238,13 +251,13 @@ function vRev(){
   const confT = { know: "I know it", think: "I think so", guess: "Guessing" }[R.conf];
   const moved = R.before !== R.after ? `<span class="pill">${CAT[R.before][0]}</span> → <span class="pill ${R.tone}">${CAT[R.after][0]}</span>` : `<span class="pill ${R.tone}">${CAT[R.after][0]}</span>`;
   return `<div class="card stack" style="gap:16px">${qHead()}
-    <div class="row" style="justify-content:space-between"><div class="verdict ${R.ok ? "ok" : "bad"}">${R.ok ? "Correct" : "Not quite"}</div><span class="muted" style="font-size:15px">You said: <b>${confT}</b></span></div>
+    <div class="row" style="justify-content:space-between"><div class="verdict ${R.ok ? "ok" : R.undone ? "" : "bad"}">${R.ok ? "Correct" : R.undone ? "Miss undone" : "Not quite"}</div><span class="muted" style="font-size:15px">You said: <b>${confT}</b></span></div>
     <div class="banner stack" style="gap:6px;${R.tone === "bad" ? "background:var(--bad-soft);border-color:var(--bad)" : R.tone === "ok" ? "background:var(--ok-soft);border-color:var(--ok)" : ""}"><div class="status"><b>${esc(cname(V.k))}</b> ${moved}</div><p>${esc(R.note)}</p></div>
     <div class="stem" style="font-size:clamp(18px,2.2vw,24px)">${esc(q.q)}</div>
     ${optHTML(q, true)}
     <div class="rationale">${esc(q.r)}</div>
     ${whyHTML(q)}
-    <div class="row"><button class="btn primary big" data-act="next" id="nextBtn">Next question</button><button class="btn ghost" data-act="home">Done for now</button></div>
+    <div class="row"><button class="btn primary big" data-act="next" id="nextBtn">Next question</button>${!R.ok && !R.undone ? `<button class="btn" data-act="ov">I knew this, I misread or misclicked</button>` : ""}<button class="btn ghost" data-act="home">Done for now</button></div>
   </div>`;
 }
 function render(){
@@ -273,6 +286,7 @@ document.addEventListener("click", e => {
   const act = b.dataset.act;
   if (act === "opt"){ const o = +b.dataset.o; if (V.q.type === "sata"){ V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); } else V.pick = o; render(); }
   else if (act === "conf") submit(b.dataset.c);
+  else if (act === "ov") override();
   else if (act === "next" || act === "go") startQ();
   else if (act === "home"){ V.view = "home"; render(); scrollTo(0, 0); }
   else if (act === "scope"){ const ex = b.dataset.ex; ST.scope = ST.scope.includes(ex) ? ST.scope.filter(x => x !== ex) : ST.scope.concat(ex); save(); render(); }
