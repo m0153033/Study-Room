@@ -188,15 +188,16 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
    Unit of knowledge = one concept (lecture topic + concept), not one question.
    You rate your confidence before you see the answer:
      Right + "Know it"  -> up one level. Level 1 -> 2 (mastered) only if 8+ other answers came in between.
-     Right + "Think so" -> no level up (a mastered concept drops to 1: not solid yet).
+     Right + "Think so" -> counts toward mastery: 3 right "Think so" answers (on different questions) = mastered.
      Right + "Guessing" -> a lucky guess counts like a miss: down one level.
-     Wrong              -> back to level 0. Wrong + "Know it" = danger zone (confident but wrong).
+     Wrong              -> back to level 0 and the "Think so" count resets. Wrong + "Know it" = danger zone.
+   Once mastered, a concept never comes back in the study queue.
    Readiness = weighted average over every concept: mastered 100%, learning 50%, else 0. Key concepts count double. */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const letter = i => String.fromCharCode(65 + i);
 const isHi = (t, c) => !!(HI[t] && HI[t].includes(c));
-const GAP = 8, KEY = "pn3ready_v1";
+const GAP = 8, THINK = 3, KEY = "pn3ready_v1";
 const BYC = {};
 BANK.forEach(q => { if (q.type === "num") return; const k = q.t + "|" + q.c; (BYC[k] = BYC[k] || []).push(q); });
 const EXAM_OF = {}; EXAMS.forEach(e => e.topics.forEach(t => EXAM_OF[t] = e.id));
@@ -226,8 +227,6 @@ const oldest = (a, f) => a.slice().sort((x, y) => f(ST.c[x]) - f(ST.c[y]))[0];
 function nextConcept(){
   const pool = inScope(), step = ST.step, recent = new Set(ST.recent);
   const by = f => pool.filter(k => !recent.has(k) && f(ST.c[k]));
-  const mast = by(x => x && x.lv === 2 && !x.danger);
-  if (mast.length && Math.random() < 0.1) return rand(mast);                       // surprise re-check
   const danger = by(x => x && x.danger && step - x.last >= 3);
   if (danger.length) return oldest(danger, x => x.last);                          // fix confident mistakes first
   const due = by(x => x && !x.danger && x.lv === 1 && step - x.at >= GAP);
@@ -238,7 +237,8 @@ function nextConcept(){
   if (unseen.length){ const hi = unseen.filter(k => W(k) === 2); return rand(hi.length && Math.random() < 0.6 ? hi : unseen); }
   const rest = by(x => !(x && x.lv === 2 && !x.danger));
   if (rest.length) return oldest(rest, x => x.last);
-  return mast.length ? rand(mast) : rand(pool);
+  const left = pool.filter(k => !(ST.c[k] && ST.c[k].lv === 2 && !ST.c[k].danger));   // mastered concepts never come back
+  return left.length ? oldest(left, x => x ? x.last : 0) : null;
 }
 function questionFor(k){
   const x = ST.c[k], qs = BYC[k].filter(q => !x || q.id !== x.lq || BYC[k].length === 1);
@@ -256,12 +256,14 @@ function grade(q, a){
 /* ---------- answering ---------- */
 function startQ(){
   const pool = inScope(); if (!pool.length){ V.view = "home"; render(); return; }
-  V.k = nextConcept(); V.q = questionFor(V.k); V.order = shuffle(V.q.o.map((_, i) => i));
+  V.k = nextConcept();
+  if (!V.k){ V.view = "home"; V.msg = "Everything in this selection is mastered. Pick another exam to keep studying."; render(); scrollTo(0, 0); return; }
+  V.msg = ""; V.q = questionFor(V.k); V.order = shuffle(V.q.o.map((_, i) => i));
   V.pick = V.q.type === "sata" ? [] : null; V.res = null; V.view = "q"; render(); scrollTo(0, 0);
 }
 function submit(conf){
   const q = V.q, k = V.k, ok = grade(q, V.pick);
-  const x = ST.c[k] || { lv: 0, at: -99, last: 0, n: 0, danger: false, lq: null };
+  const x = ST.c[k] || { lv: 0, at: -99, last: 0, n: 0, danger: false, lq: null, ts: 0 };
   const before = cat(ST.c[k]), wasDanger = x.danger, prev = ST.c[k] ? Object.assign({}, ST.c[k]) : null;
   ST.step++; x.n++; x.last = ST.step; x.lq = q.id; ST.seen[q.id] = (ST.seen[q.id] || 0) + 1; ST.stats.n++;
   let note, tone;
@@ -271,14 +273,15 @@ function submit(conf){
     else if (x.lv === 1){ if (ST.step - x.at > GAP){ x.lv = 2; note = "Mastered. This concept now skips your study queue (with an occasional surprise re-check)."; tone = "ok"; } else { note = "Right, but too soon after the last time to count twice. It'll come back after a few other questions."; tone = "amber"; } }
     else { note = "Re-check passed. Still mastered."; tone = "ok"; }
   } else if (ok && conf === "think"){
-    if (x.lv === 2){ x.lv = 1; x.at = ST.step; note = "Right, but not sure, so it drops back to Learning."; }
-    else note = "Right, but you weren't sure, so it doesn't level up. It'll come back.";
-    tone = "amber";
+    x.ts = (x.ts || 0) + 1; tone = "amber";
+    if (x.lv === 2) note = "Right. Still mastered.";
+    else if (x.ts >= THINK){ x.lv = 2; x.danger = false; note = `Mastered: right ${THINK} times while fairly sure. This concept won't come back in your study queue.`; tone = "ok"; }
+    else { if (x.lv === 0 && !x.danger){ x.lv = 1; x.at = ST.step; } note = `Right while fairly sure (${x.ts} of ${THINK}). Get it right ${THINK - x.ts} more time${THINK - x.ts === 1 ? "" : "s"} on "I think so" (or once later on "I know it") to master it.`; }
   } else if (ok){
-    x.lv = Math.max(0, x.lv - 1); if (x.lv === 1) x.at = ST.step;
+    x.lv = Math.max(0, x.lv - 1); x.ts = 0; if (x.lv === 1) x.at = ST.step;
     note = "Lucky guess. A guess doesn't count as knowing it, so this concept stays in your queue."; tone = "amber";
   } else {
-    x.lv = 0;
+    x.lv = 0; x.ts = 0;
     if (conf === "know"){ x.danger = true; note = "Danger zone: you were sure, but it's wrong. This is the most important kind of miss to fix. It'll come back first."; tone = "bad"; }
     else { note = "Back to Not yet. A fresh question on this concept will come back in a few questions."; tone = "bad"; }
   }
@@ -330,7 +333,7 @@ function vHome(){
     ${tried.length >= 5 ? `<p style="font-size:15px">Of the ${tried.length} concepts you've tried so far, you know <b>${pct(score(tried))}%</b>. That's roughly where you'd land if the rest go the same way.</p>` : ""}
   </div></div>
   <div class="card stack" style="gap:14px">
-    <div class="eyebrow">Study from</div>
+    <div class="eyebrow">Study from</div>${V.msg ? `<p class="banner">${esc(V.msg)}</p>` : ""}
     <div class="chips">${chips}</div>
     <div class="row"><button class="btn primary big" data-act="go" ${scopeP.length ? "" : "disabled"}>${started ? "Keep studying" : "Start"}</button>
     <span class="muted" style="font-size:15px">${scopeP.length ? `${pct(score(scopeP))}% ready in this selection · ${counts(scopeP).mast}/${scopeP.length} concepts mastered` : "Pick at least one exam."}</span></div>
@@ -340,12 +343,12 @@ function vHome(){
   <div class="card stack" style="gap:4px"><div class="eyebrow">By exam · tap one to see each lecture</div>${EXAMS.map(examBlock).join("")}</div>
   <details class="card"><summary style="cursor:pointer;font-weight:700">How the percentage works</summary><div class="stack" style="gap:8px;margin-top:10px;max-width:70ch">
     <p>Every concept from Exams 1 to 5 (${all.length} total) is worth points. <b>Key concepts count double.</b></p>
-    <p><b>Mastered = 100%.</b> You got it right while sure ("Know it") twice, on two different questions, with at least ${GAP} other questions in between, so short-term memory doesn't count.</p>
-    <p><b>Learning = 50%.</b> Right while sure once.</p>
+    <p><b>Mastered = 100%.</b> Either right while sure ("Know it") twice, on two different questions, with at least ${GAP} other questions in between, or right ${THINK} times while fairly sure ("Think so"), each time on a different question.</p>
+    <p><b>Learning = 50%.</b> Right once on "Know it" or "Think so", on the way to mastered.</p>
     <p><b>Not yet, Danger zone or Not tried = 0%.</b></p>
-    <p>Right but "Think so" doesn't move it up. Right but "Guessing" counts like a miss. Wrong sends it back to 0. Wrong while sure puts it in the <b>danger zone</b> so it comes back first.</p>
+    <p>Right but "Guessing" counts like a miss. Wrong sends it back to 0 and restarts the "Think so" count. Wrong while sure puts it in the <b>danger zone</b> so it comes back first.</p>
     <p>Misread or misclicked? Tap <b>I knew this</b> after a wrong answer. It undoes the penalty but gives no credit, and the concept comes back soon on a different question.</p>
-    <p>About 1 in 10 questions re-checks something you've mastered. Miss it and the number drops, so it stays honest.</p>
+    <p>Once a concept is mastered, it's done. It won't come back in your study queue.</p>
   </div></details>
   <details class="card" id="moveCard"><summary style="cursor:pointer;font-weight:700">Move progress to another device</summary><div class="stack" style="gap:10px;margin-top:10px">
     <p class="muted">Progress is saved in this browser only. To keep going on your phone or laptop, scan the QR code with that device's camera, or send yourself the link. No typing.</p>
@@ -431,7 +434,7 @@ async function packCode(){
   const out = [ALLSIG, b(ST.step), b(ST.stats.n)]; let prev = -1;
   ALL.forEach((k, i) => { const x = ST.c[k]; if (!x) return;
     const last = x.last || 0;
-    out.push([b(i - prev), x.lv + (x.danger ? 3 : 0), ago(ST.step - last), x.lv === 1 ? ago(ST.step - x.at) : "", b(x.n)].join("."));
+    out.push([b(i - prev), x.lv + (x.danger ? 3 : 0), ago(ST.step - last), x.lv === 1 ? ago(ST.step - x.at) : "", b(x.n)].concat(x.ts && x.lv < 2 ? [b(x.ts)] : []).join("."));
     prev = i; });
   const raw = new TextEncoder().encode(out.join(","));
   if (typeof CompressionStream === "function"){ try{ return "PN3R2.z" + b64u.enc(await pipe(raw, CompressionStream)); }catch(e){} }
@@ -445,7 +448,7 @@ async function unpackCode(code){
   const ns = blank(); ns.step = p(parts[1]); ns.stats.n = p(parts[2]); ns.scope = ST.scope; let i = -1;
   parts.slice(3).forEach(e => { const a = e.split("."); i += p(a[0]); const k = ALL[i]; if (!k) throw new Error("bad");
     const lv = +a[1] % 3, last = ns.step - p(a[2]);
-    ns.c[k] = { lv, at: lv === 1 ? Math.min(last, ns.step - p(a[3])) : -99, last, n: p(a[4]), danger: +a[1] >= 3, lq: null }; });
+    ns.c[k] = { lv, at: lv === 1 ? Math.min(last, ns.step - p(a[3])) : -99, last, n: p(a[4]), danger: +a[1] >= 3, lq: null, ts: p(a[5]) }; });
   return ns;
 }
 const moveURL = code => location.href.split("#")[0] + "#move=" + code.slice(6);
@@ -481,14 +484,14 @@ async function loadFromHash(){
 
 /* old long code (PN3R1), still accepted when pasted */
 function exportCode(){
-  const c = {}; Object.keys(ST.c).forEach(k => { const x = ST.c[k]; c[k] = [x.lv, x.at, x.last, x.n, x.danger ? 1 : 0]; });
+  const c = {}; Object.keys(ST.c).forEach(k => { const x = ST.c[k]; c[k] = [x.lv, x.at, x.last, x.n, x.danger ? 1 : 0, x.ts || 0]; });
   return "PN3R1." + btoa(unescape(encodeURIComponent(JSON.stringify({ s: ST.step, n: ST.stats.n, c }))));
 }
 function importCode(code){
   const m = String(code).trim().match(/^PN3R1\.(.+)$/s); if (!m) throw 0;
   const d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s+/g, "")))));
   const ns = blank(); ns.step = d.s; ns.stats.n = d.n; ns.scope = ST.scope;
-  Object.keys(d.c).forEach(k => { const a = d.c[k]; if (ALL.includes(k)) ns.c[k] = { lv: a[0], at: a[1], last: a[2], n: a[3], danger: !!a[4], lq: null }; });
+  Object.keys(d.c).forEach(k => { const a = d.c[k]; if (ALL.includes(k)) ns.c[k] = { lv: a[0], at: a[1], last: a[2], n: a[3], danger: !!a[4], lq: null, ts: a[5] || 0 }; });
   return ns;
 }
 
@@ -501,7 +504,7 @@ document.addEventListener("click", e => {
   else if (act === "ov") override();
   else if (act === "next" || act === "go") startQ();
   else if (act === "home"){ V.view = "home"; render(); scrollTo(0, 0); }
-  else if (act === "scope"){ const ex = b.dataset.ex; ST.scope = ST.scope.includes(ex) ? ST.scope.filter(x => x !== ex) : ST.scope.concat(ex); save(); render(); }
+  else if (act === "scope"){ V.msg = ""; const ex = b.dataset.ex; ST.scope = ST.scope.includes(ex) ? ST.scope.filter(x => x !== ex) : ST.scope.concat(ex); save(); render(); }
   else if (act === "qr") showQR();
   else if (act === "link") sendLink();
   else if (act === "exp") packCode().then(code => { const box = $("#expBox"); box.value = code; box.hidden = false; box.select();

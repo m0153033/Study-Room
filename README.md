@@ -6,7 +6,7 @@ A free group quiz site for PN III. Pick **Exam 1, 2, 3, 4, 5** or the **Final**.
 - **Join a group:** open the site, tap *Join a group*, and type the password.
 - **Solo:** practice on your own.
 - **Final:** one question per concept from every exam you pick, so every topic is covered once.
-- **Final Readiness:** `ready.html`, one % for how much of the Final you truly know. Rate your confidence before each answer; a concept is mastered after two sure-and-right answers on different questions, spaced apart. Progress stays on the device (backup code to move it). Built by `python3 src/build_ready.py` from `src/ready_body.html`.
+- **Final Readiness:** `ready.html`, one % for how much of the Final you truly know. Rate your confidence before each answer; a concept is mastered after two sure-and-right ("Know it") answers on different questions, spaced apart, or three right "Think so" answers. Mastered concepts never come back in the queue. Progress stays on the device (backup code to move it). Built by `python3 src/build_ready.py` from `src/ready_body.html`.
 - **Med Pass:** `medpass.html`, learn, sort and test the medications, separated by exam. A drug taught in more than one lecture or exam is one card with one set of questions.
 
 Phones connect directly to the host's screen, so the host keeps their tab open while the group plays.

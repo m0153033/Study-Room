@@ -27,6 +27,7 @@ details.ex summary::-webkit-details-marker{display:none}
 .exrow{display:grid;grid-template-columns:70px minmax(0,1fr) 48px;gap:12px;align-items:center}
 .exrow .track{height:14px}
 .weak li{margin:4px 0}
+.qrwrap{background:#fff;padding:14px;border-radius:12px;width:min(100%,520px);line-height:0}.qrwrap svg{width:100%;height:auto;display:block;shape-rendering:crispEdges}
 textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-height:90px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
 .status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 </style>
@@ -43,15 +44,16 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
    Unit of knowledge = one concept (lecture topic + concept), not one question.
    You rate your confidence before you see the answer:
      Right + "Know it"  -> up one level. Level 1 -> 2 (mastered) only if 8+ other answers came in between.
-     Right + "Think so" -> no level up (a mastered concept drops to 1: not solid yet).
+     Right + "Think so" -> counts toward mastery: 3 right "Think so" answers (on different questions) = mastered.
      Right + "Guessing" -> a lucky guess counts like a miss: down one level.
-     Wrong              -> back to level 0. Wrong + "Know it" = danger zone (confident but wrong).
+     Wrong              -> back to level 0 and the "Think so" count resets. Wrong + "Know it" = danger zone.
+   Once mastered, a concept never comes back in the study queue.
    Readiness = weighted average over every concept: mastered 100%, learning 50%, else 0. Key concepts count double. */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const letter = i => String.fromCharCode(65 + i);
 const isHi = (t, c) => !!(HI[t] && HI[t].includes(c));
-const GAP = 8, KEY = "pn3ready_v1";
+const GAP = 8, THINK = 3, KEY = "pn3ready_v1";
 const BYC = {};
 BANK.forEach(q => { if (q.type === "num") return; const k = q.t + "|" + q.c; (BYC[k] = BYC[k] || []).push(q); });
 const EXAM_OF = {}; EXAMS.forEach(e => e.topics.forEach(t => EXAM_OF[t] = e.id));
@@ -81,8 +83,6 @@ const oldest = (a, f) => a.slice().sort((x, y) => f(ST.c[x]) - f(ST.c[y]))[0];
 function nextConcept(){
   const pool = inScope(), step = ST.step, recent = new Set(ST.recent);
   const by = f => pool.filter(k => !recent.has(k) && f(ST.c[k]));
-  const mast = by(x => x && x.lv === 2 && !x.danger);
-  if (mast.length && Math.random() < 0.1) return rand(mast);                       // surprise re-check
   const danger = by(x => x && x.danger && step - x.last >= 3);
   if (danger.length) return oldest(danger, x => x.last);                          // fix confident mistakes first
   const due = by(x => x && !x.danger && x.lv === 1 && step - x.at >= GAP);
@@ -93,7 +93,8 @@ function nextConcept(){
   if (unseen.length){ const hi = unseen.filter(k => W(k) === 2); return rand(hi.length && Math.random() < 0.6 ? hi : unseen); }
   const rest = by(x => !(x && x.lv === 2 && !x.danger));
   if (rest.length) return oldest(rest, x => x.last);
-  return mast.length ? rand(mast) : rand(pool);
+  const left = pool.filter(k => !(ST.c[k] && ST.c[k].lv === 2 && !ST.c[k].danger));   // mastered concepts never come back
+  return left.length ? oldest(left, x => x ? x.last : 0) : null;
 }
 function questionFor(k){
   const x = ST.c[k], qs = BYC[k].filter(q => !x || q.id !== x.lq || BYC[k].length === 1);
@@ -111,12 +112,14 @@ function grade(q, a){
 /* ---------- answering ---------- */
 function startQ(){
   const pool = inScope(); if (!pool.length){ V.view = "home"; render(); return; }
-  V.k = nextConcept(); V.q = questionFor(V.k); V.order = shuffle(V.q.o.map((_, i) => i));
+  V.k = nextConcept();
+  if (!V.k){ V.view = "home"; V.msg = "Everything in this selection is mastered. Pick another exam to keep studying."; render(); scrollTo(0, 0); return; }
+  V.msg = ""; V.q = questionFor(V.k); V.order = shuffle(V.q.o.map((_, i) => i));
   V.pick = V.q.type === "sata" ? [] : null; V.res = null; V.view = "q"; render(); scrollTo(0, 0);
 }
 function submit(conf){
   const q = V.q, k = V.k, ok = grade(q, V.pick);
-  const x = ST.c[k] || { lv: 0, at: -99, last: 0, n: 0, danger: false, lq: null };
+  const x = ST.c[k] || { lv: 0, at: -99, last: 0, n: 0, danger: false, lq: null, ts: 0 };
   const before = cat(ST.c[k]), wasDanger = x.danger, prev = ST.c[k] ? Object.assign({}, ST.c[k]) : null;
   ST.step++; x.n++; x.last = ST.step; x.lq = q.id; ST.seen[q.id] = (ST.seen[q.id] || 0) + 1; ST.stats.n++;
   let note, tone;
@@ -126,14 +129,15 @@ function submit(conf){
     else if (x.lv === 1){ if (ST.step - x.at > GAP){ x.lv = 2; note = "Mastered. This concept now skips your study queue (with an occasional surprise re-check)."; tone = "ok"; } else { note = "Right, but too soon after the last time to count twice. It'll come back after a few other questions."; tone = "amber"; } }
     else { note = "Re-check passed. Still mastered."; tone = "ok"; }
   } else if (ok && conf === "think"){
-    if (x.lv === 2){ x.lv = 1; x.at = ST.step; note = "Right, but not sure, so it drops back to Learning."; }
-    else note = "Right, but you weren't sure, so it doesn't level up. It'll come back.";
-    tone = "amber";
+    x.ts = (x.ts || 0) + 1; tone = "amber";
+    if (x.lv === 2) note = "Right. Still mastered.";
+    else if (x.ts >= THINK){ x.lv = 2; x.danger = false; note = `Mastered: right ${THINK} times while fairly sure. This concept won't come back in your study queue.`; tone = "ok"; }
+    else { if (x.lv === 0 && !x.danger){ x.lv = 1; x.at = ST.step; } note = `Right while fairly sure (${x.ts} of ${THINK}). Get it right ${THINK - x.ts} more time${THINK - x.ts === 1 ? "" : "s"} on "I think so" (or once later on "I know it") to master it.`; }
   } else if (ok){
-    x.lv = Math.max(0, x.lv - 1); if (x.lv === 1) x.at = ST.step;
+    x.lv = Math.max(0, x.lv - 1); x.ts = 0; if (x.lv === 1) x.at = ST.step;
     note = "Lucky guess. A guess doesn't count as knowing it, so this concept stays in your queue."; tone = "amber";
   } else {
-    x.lv = 0;
+    x.lv = 0; x.ts = 0;
     if (conf === "know"){ x.danger = true; note = "Danger zone: you were sure, but it's wrong. This is the most important kind of miss to fix. It'll come back first."; tone = "bad"; }
     else { note = "Back to Not yet. A fresh question on this concept will come back in a few questions."; tone = "bad"; }
   }
@@ -185,7 +189,7 @@ function vHome(){
     ${tried.length >= 5 ? `<p style="font-size:15px">Of the ${tried.length} concepts you've tried so far, you know <b>${pct(score(tried))}%</b>. That's roughly where you'd land if the rest go the same way.</p>` : ""}
   </div></div>
   <div class="card stack" style="gap:14px">
-    <div class="eyebrow">Study from</div>
+    <div class="eyebrow">Study from</div>${V.msg ? `<p class="banner">${esc(V.msg)}</p>` : ""}
     <div class="chips">${chips}</div>
     <div class="row"><button class="btn primary big" data-act="go" ${scopeP.length ? "" : "disabled"}>${started ? "Keep studying" : "Start"}</button>
     <span class="muted" style="font-size:15px">${scopeP.length ? `${pct(score(scopeP))}% ready in this selection · ${counts(scopeP).mast}/${scopeP.length} concepts mastered` : "Pick at least one exam."}</span></div>
@@ -195,19 +199,25 @@ function vHome(){
   <div class="card stack" style="gap:4px"><div class="eyebrow">By exam · tap one to see each lecture</div>${EXAMS.map(examBlock).join("")}</div>
   <details class="card"><summary style="cursor:pointer;font-weight:700">How the percentage works</summary><div class="stack" style="gap:8px;margin-top:10px;max-width:70ch">
     <p>Every concept from Exams 1 to 5 (${all.length} total) is worth points. <b>Key concepts count double.</b></p>
-    <p><b>Mastered = 100%.</b> You got it right while sure ("Know it") twice, on two different questions, with at least ${GAP} other questions in between, so short-term memory doesn't count.</p>
-    <p><b>Learning = 50%.</b> Right while sure once.</p>
+    <p><b>Mastered = 100%.</b> Either right while sure ("Know it") twice, on two different questions, with at least ${GAP} other questions in between, or right ${THINK} times while fairly sure ("Think so"), each time on a different question.</p>
+    <p><b>Learning = 50%.</b> Right once on "Know it" or "Think so", on the way to mastered.</p>
     <p><b>Not yet, Danger zone or Not tried = 0%.</b></p>
-    <p>Right but "Think so" doesn't move it up. Right but "Guessing" counts like a miss. Wrong sends it back to 0. Wrong while sure puts it in the <b>danger zone</b> so it comes back first.</p>
+    <p>Right but "Guessing" counts like a miss. Wrong sends it back to 0 and restarts the "Think so" count. Wrong while sure puts it in the <b>danger zone</b> so it comes back first.</p>
     <p>Misread or misclicked? Tap <b>I knew this</b> after a wrong answer. It undoes the penalty but gives no credit, and the concept comes back soon on a different question.</p>
-    <p>About 1 in 10 questions re-checks something you've mastered. Miss it and the number drops, so it stays honest.</p>
+    <p>Once a concept is mastered, it's done. It won't come back in your study queue.</p>
   </div></details>
-  <details class="card"><summary style="cursor:pointer;font-weight:700">Move progress to another device</summary><div class="stack" style="gap:10px;margin-top:10px">
-    <p class="muted">Progress is saved in this browser only. To continue on your phone or laptop, copy this code there and paste it below.</p>
+  <details class="card" id="moveCard"><summary style="cursor:pointer;font-weight:700">Move progress to another device</summary><div class="stack" style="gap:10px;margin-top:10px">
+    <p class="muted">Progress is saved in this browser only. To keep going on your phone or laptop, scan the QR code with that device's camera, or send yourself the link. No typing.</p>
+    <div class="row"><button class="btn primary" data-act="qr">Show QR code</button><button class="btn" data-act="link">Send me the link</button></div>
+    <span id="moveNote" class="muted" style="font-size:14px"></span>
+    <div id="qrBox" class="qrwrap" hidden></div>
+    <p class="muted" style="font-size:14px">The QR code and link carry your progress from right now. Study on one device at a time, then move it again when you switch.</p>
+    <details><summary class="muted" style="cursor:pointer">Use a copy and paste code instead</summary><div class="stack" style="gap:10px;margin-top:10px">
     <div class="row"><button class="btn" data-act="exp">Make my backup code</button><span id="expNote" class="muted" style="font-size:14px"></span></div>
     <textarea id="expBox" readonly hidden></textarea>
-    <textarea id="impBox" placeholder="Paste a backup code here"></textarea>
+    <textarea id="impBox" placeholder="Paste a backup code or link here"></textarea>
     <div class="row"><button class="btn" data-act="imp">Load this code</button><span id="impNote" style="font-size:14px"></span></div>
+    </div></details>
     <hr style="border:0;border-top:1px solid var(--line);width:100%">
     <div class="row"><button class="btn danger" data-act="reset">Erase my progress</button></div>
   </div></details>
@@ -267,16 +277,77 @@ function render(){
   if (V.view === "rev"){ const b = $("#nextBtn"); if (b) b.focus({ preventScroll: true }); }
 }
 
-/* ---------- backup code ---------- */
+/* ---------- move progress (short code: QR / link / paste) ----------
+   PN3R2.<z|t><base64url>: concepts listed by position in ALL, numbers in base 36, then deflate when the browser can.
+   Times older than 32 answers ago are rounded to 16 so the code stays small. A fingerprint of ALL guards against two devices holding different question-bank versions. */
+const ALLSIG = (() => { let h = 0; const t = ALL.join("~"); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return (h % 1679616).toString(36); })();
+const b64u = { enc(u8){ let s = ""; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); },
+  dec(t){ t = t.replace(/-/g, "+").replace(/_/g, "/"); const s = atob(t + "===".slice((t.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); } };
+async function pipe(u8, Stream){ return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer()); }
+async function packCode(){
+  const b = n => Math.max(0, Math.round(n || 0)).toString(36);
+  const ago = n => { n = Math.max(0, Math.round(n || 0)); return b(n < 32 ? n : Math.round(n / 16) * 16); };  // exact when recent; older only orders the queue
+  const out = [ALLSIG, b(ST.step), b(ST.stats.n)]; let prev = -1;
+  ALL.forEach((k, i) => { const x = ST.c[k]; if (!x) return;
+    const last = x.last || 0;
+    out.push([b(i - prev), x.lv + (x.danger ? 3 : 0), ago(ST.step - last), x.lv === 1 ? ago(ST.step - x.at) : "", b(x.n)].concat(x.ts && x.lv < 2 ? [b(x.ts)] : []).join("."));
+    prev = i; });
+  const raw = new TextEncoder().encode(out.join(","));
+  if (typeof CompressionStream === "function"){ try{ return "PN3R2.z" + b64u.enc(await pipe(raw, CompressionStream)); }catch(e){} }
+  return "PN3R2.t" + b64u.enc(raw);
+}
+async function unpackCode(code){
+  const m = String(code).trim().match(/PN3R2\.([zt])([A-Za-z0-9_-]+)/); if (!m) throw new Error("bad");
+  let raw = b64u.dec(m[2]); if (m[1] === "z") raw = await pipe(raw, DecompressionStream);
+  const parts = new TextDecoder().decode(raw).split(","), p = n => parseInt(n || "0", 36);
+  if (parts[0] !== ALLSIG) throw new Error("version");
+  const ns = blank(); ns.step = p(parts[1]); ns.stats.n = p(parts[2]); ns.scope = ST.scope; let i = -1;
+  parts.slice(3).forEach(e => { const a = e.split("."); i += p(a[0]); const k = ALL[i]; if (!k) throw new Error("bad");
+    const lv = +a[1] % 3, last = ns.step - p(a[2]);
+    ns.c[k] = { lv, at: lv === 1 ? Math.min(last, ns.step - p(a[3])) : -99, last, n: p(a[4]), danger: +a[1] >= 3, lq: null, ts: p(a[5]) }; });
+  return ns;
+}
+const moveURL = code => location.href.split("#")[0] + "#move=" + code.slice(6);
+function codeFromText(t){ t = String(t).trim(); const h = t.match(/#move=([zt][A-Za-z0-9_-]+)/); return h ? "PN3R2." + h[1] : t; }
+async function readCode(t){ const c = codeFromText(t); return /PN3R2\./.test(c) ? unpackCode(c) : importCode(c); }
+function askReplace(ns){
+  return confirm(`Load progress from your other device?\n\nIt has ${ns.stats.n} answers. This device has ${ST.stats.n}.\nThis replaces the progress on this device.`);
+}
+function codeErr(err){ return err && err.message === "version" ? "Your two devices have different versions of the questions. Refresh the page on both, then try again." : "That code didn't work. Make sure you copied all of it, then try again."; }
+function loadQRLib(){ return window.qrcode ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement("script"); s.src = "qrcode.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+async function showQR(){
+  const n = $("#moveNote"), box = $("#qrBox"); n.style.color = ""; n.textContent = "Making your QR code…";
+  try{ const url = moveURL(await packCode()); await loadQRLib();
+    let q = null; for (const ec of ["L"]){ try{ q = qrcode(0, ec); q.addData(url); q.make(); break; }catch(e){ q = null; } }
+    if (!q){ n.textContent = "You have too much progress for one QR code. Use Send me the link instead."; return; }
+    box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true }); box.hidden = false;
+    n.textContent = "Point your other device's camera at this, then tap the link that pops up.";
+  }catch(e){ n.textContent = "Couldn't make the QR code. Check your internet, or use Send me the link."; n.style.color = "var(--bad)"; }
+}
+async function sendLink(){
+  const n = $("#moveNote"); n.style.color = "";
+  const url = moveURL(await packCode());
+  if (navigator.share){ try{ await navigator.share({ title: "My Final Readiness progress", url }); n.textContent = "Open the link on your other device."; return; }catch(e){ if (e && e.name === "AbortError") return; } }
+  try{ await navigator.clipboard.writeText(url); n.textContent = "Link copied. Text or email it to yourself, then open it on your other device."; }
+  catch(e){ const box = $("#expBox"); box.value = url; box.hidden = false; box.select(); $("#moveCard") && ($("#moveCard").open = true); n.textContent = "Copy the link under Use a copy and paste code instead."; }
+}
+async function loadFromHash(){
+  const m = location.hash.match(/^#move=([zt][A-Za-z0-9_-]+)/); if (!m) return;
+  history.replaceState(null, "", location.pathname + location.search);
+  try{ const ns = await unpackCode("PN3R2." + m[1]); if (askReplace(ns)){ ST = ns; save(); V.view = "home"; render(); alert("Progress loaded. You're all set on this device."); } }
+  catch(err){ alert(codeErr(err)); }
+}
+
+/* old long code (PN3R1), still accepted when pasted */
 function exportCode(){
-  const c = {}; Object.keys(ST.c).forEach(k => { const x = ST.c[k]; c[k] = [x.lv, x.at, x.last, x.n, x.danger ? 1 : 0]; });
+  const c = {}; Object.keys(ST.c).forEach(k => { const x = ST.c[k]; c[k] = [x.lv, x.at, x.last, x.n, x.danger ? 1 : 0, x.ts || 0]; });
   return "PN3R1." + btoa(unescape(encodeURIComponent(JSON.stringify({ s: ST.step, n: ST.stats.n, c }))));
 }
 function importCode(code){
   const m = String(code).trim().match(/^PN3R1\.(.+)$/s); if (!m) throw 0;
   const d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s+/g, "")))));
   const ns = blank(); ns.step = d.s; ns.stats.n = d.n; ns.scope = ST.scope;
-  Object.keys(d.c).forEach(k => { const a = d.c[k]; if (ALL.includes(k)) ns.c[k] = { lv: a[0], at: a[1], last: a[2], n: a[3], danger: !!a[4], lq: null }; });
+  Object.keys(d.c).forEach(k => { const a = d.c[k]; if (ALL.includes(k)) ns.c[k] = { lv: a[0], at: a[1], last: a[2], n: a[3], danger: !!a[4], lq: null, ts: a[5] || 0 }; });
   return ns;
 }
 
@@ -289,12 +360,13 @@ document.addEventListener("click", e => {
   else if (act === "ov") override();
   else if (act === "next" || act === "go") startQ();
   else if (act === "home"){ V.view = "home"; render(); scrollTo(0, 0); }
-  else if (act === "scope"){ const ex = b.dataset.ex; ST.scope = ST.scope.includes(ex) ? ST.scope.filter(x => x !== ex) : ST.scope.concat(ex); save(); render(); }
-  else if (act === "exp"){ const box = $("#expBox"); box.value = exportCode(); box.hidden = false; box.select();
-    const n = $("#expNote"); if (navigator.clipboard) navigator.clipboard.writeText(box.value).then(() => n.textContent = "Copied. Paste it on your other device.", () => n.textContent = "Select the code below and copy it."); else n.textContent = "Select the code below and copy it."; }
-  else if (act === "imp"){ const n = $("#impNote"); try{ const ns = importCode($("#impBox").value);
-      if (!confirm("Replace the progress on this device with the pasted code?")) return; ST = ns; save(); render(); }
-    catch(err){ n.textContent = "That code didn't work. Copy the whole thing and try again."; n.style.color = "var(--bad)"; } }
+  else if (act === "scope"){ V.msg = ""; const ex = b.dataset.ex; ST.scope = ST.scope.includes(ex) ? ST.scope.filter(x => x !== ex) : ST.scope.concat(ex); save(); render(); }
+  else if (act === "qr") showQR();
+  else if (act === "link") sendLink();
+  else if (act === "exp") packCode().then(code => { const box = $("#expBox"); box.value = code; box.hidden = false; box.select();
+    const n = $("#expNote"); if (navigator.clipboard) navigator.clipboard.writeText(box.value).then(() => n.textContent = "Copied. Paste it on your other device.", () => n.textContent = "Select the code below and copy it."); else n.textContent = "Select the code below and copy it."; });
+  else if (act === "imp"){ const n = $("#impNote"); readCode($("#impBox").value).then(ns => { if (!askReplace(ns)) return; ST = ns; save(); render(); },
+      err => { n.textContent = codeErr(err); n.style.color = "var(--bad)"; }); }
   else if (act === "reset"){ if (confirm("Erase all readiness progress on this device? This can't be undone.")){ ST = blank(); save(); render(); } }
 });
 document.addEventListener("keydown", e => {
@@ -303,4 +375,6 @@ document.addEventListener("keydown", e => {
     if (n >= 1 && n <= V.order.length){ const o = V.order[n - 1]; if (V.q.type === "sata") V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); else V.pick = o; render(); } }
 });
 render();
+loadFromHash();
+window.addEventListener("hashchange", loadFromHash);
 </script>
