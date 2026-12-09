@@ -241,6 +241,7 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="questions.js"></script>
 <script src="progress.js"></script>
+<script src="sync.js"></script>
 <script>
 /* Question bank lives in questions.js. Older-style wrong-answer notes (WHY) still merge in if present. */
 if (typeof WHY === "object") BANK.forEach(q => { if (!q.w && WHY[q.id]) q.w = WHY[q.id]; });
@@ -395,7 +396,7 @@ const S = {
 const PEER_PREFIX = "pn3-studyroom-v1-";
 /* Study log + admin panel. STATS_URL is the Google Apps Script web app that writes to the owner's Google Sheet.
    The admin password is checked by that script, not here. Scores are never sent: only name, room, and question counts. */
-const STATS_URL = "";
+const STATS_URL = SYNC_URL;   // set in sync.js
 const NET = { peer: null, mode: null, pw: null, conns: new Map(), remote: new Map(), retry: null, tries: 0 };
 S.room = { peers(){ return [...NET.remote.values()].map(p => ({ presence: p, sameTab: false })); } };
 S.roomState = "idle"; S.dbState = "none"; S.db = null;
@@ -796,7 +797,8 @@ function progressCard(){
   return `<div class="card stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-end"><div class="stack" style="gap:4px"><div class="eyebrow">Your readiness</div><h2 style="margin:0">${RP.pct(p)}% ready overall</h2></div>
     <span class="muted" style="font-size:14px">${st.stats.n} questions answered · ${c.mast}/${all.length} concepts mastered${dz ? ` · <span style="color:var(--bad)">${dz} in the danger zone</span>` : ""}</span></div>
     <div class="stack" style="gap:8px">${rows}</div>
-    <div class="row"><a class="btn primary" href="ready.html#go">Keep studying</a><a class="btn" href="ready.html">See the questions I've done</a></div></div>`;
+    <div class="row"><a class="btn primary" href="ready.html#go">Keep studying</a><a class="btn" href="ready.html">See the questions I've done</a></div>
+    ${SYNC.available ? `<p class="muted" style="font-size:13px;margin:0">${SYNC.on ? `Synced as <b>${esc(SYNC.name)}</b> across your devices.` : `<a class="linkbtn" href="ready.html#sync">Turn on sync</a> to use this progress on your phone and laptop.`}</p>` : ""}</div>`;
 }
 function vHome(){
   const saved = LS.get("game", null);
@@ -850,6 +852,7 @@ function vAdmin(){
     <div class="row" style="justify-content:space-between;align-items:flex-end"><div><div class="eyebrow">Admin</div><h1 style="margin:4px 0 0">Who's studying</h1></div>
       <div class="row" style="gap:8px"><button class="btn" data-act="admRefresh" ${ADM.busy ? "disabled" : ""}>${ADM.busy ? "Refreshing…" : "Refresh"}</button><button class="btn ghost" data-act="admOut">Lock</button></div></div>
     <section class="stack" style="gap:10px"><h2 style="margin:0">Open rooms</h2>${rooms}</section>
+    <section class="stack" style="gap:10px"><h2 style="margin:0">Question reports</h2>${(d.flags || []).length ? d.flags.map(f => `<div class="card stack" style="gap:4px;padding:14px"><span class="muted mono" style="font-size:12.5px">${esc(f.qid)} · ${new Date(f.when).toLocaleDateString()}${f.from ? " · " + esc(f.from) : ""}</span><b>${esc(f.stem)}</b>${f.note ? `<p>“${esc(f.note)}”</p>` : ""}</div>`).join("") + `<p class="muted" style="font-size:13px">Type anything in the "done?" column of the Flags tab to clear a report from this list.</p>` : `<p class="muted">No open reports.</p>`}</section>
     <section class="stack" style="gap:10px"><h2 style="margin:0">Everyone who studied</h2>
       <p class="muted" style="margin:0">${ppl.length} ${ppl.length === 1 ? "person" : "people"} · ${tot} questions answered in all</p>${table}</section>
     <p class="muted" style="font-size:13px">Updated ${ADM.at ? ADM.at.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}. Refreshes every 30 seconds while open.</p>
@@ -1198,6 +1201,11 @@ function selectUrl(){ const u = $("#url"); if (!u) return; const r = document.cr
 setInterval(() => { if (S.hist) LS.set("hist", S.hist); }, 4000);
 { const g = LS.get("game", null); if (g && (!Array.isArray(g.queue) || g.queue.some(id => !BYID[id]))) LS.del("game"); }
 render();
+/* progress from your other devices; the admin page opens from the private link index.html#admin */
+SYNC.onPull(() => { if (S.view === "home") render(); });
+SYNC.pull();
+if (location.hash === "#admin"){ const ab = document.createElement("button"); ab.dataset.act = "admin"; ab.hidden = true; document.body.appendChild(ab); setTimeout(() => { ab.click(); ab.remove(); }, 0); }
+
 </script>
 
 </body></html>

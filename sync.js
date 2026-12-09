@@ -1,0 +1,82 @@
+/* ============ CLOUD SYNC (name + PIN) ============
+   SYNC_URL is the Google Apps Script web app (src/apps_script/Code.gs) that writes to Mindy's Google Sheet.
+   The same address also receives the study log and room list for the admin page, and question reports.
+   Sync: your progress code (RP.pack) is saved under your name + PIN a few seconds after each answer, and loaded when
+   any page opens. If both this device and the cloud changed, the one with more answers wins.
+   Needs progress.js loaded first. With SYNC_URL empty, everything here quietly does nothing. */
+const SYNC_URL = "";
+const SYNC = (() => {
+  const K = "pn3sync", available = !!SYNC_URL;
+  const rd = () => { try{ return JSON.parse(localStorage.getItem(K)) || null; }catch(e){ return null; } };
+  const wr = v => { try{ v ? localStorage.setItem(K, JSON.stringify(v)) : localStorage.removeItem(K); }catch(e){} };
+  let C = rd(), applying = false, timer = null, busy = false, again = false;
+  const S = { status: C ? "idle" : "off", msg: "", at: C && C.at || 0 };
+  const subs = [], pulled = [];
+  const emit = () => subs.forEach(f => { try{ f(S); }catch(e){} });
+  const set = (status, msg) => { S.status = status; S.msg = msg || ""; emit(); };
+  async function get(params){ const r = await fetch(SYNC_URL + "?" + new URLSearchParams(Object.assign({ t: Date.now() }, params))); return r.json(); }
+  async function post(o, keepalive){ const r = await fetch(SYNC_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), keepalive: !!keepalive }); return r.json(); }
+  const ERR = { pin: "That PIN doesn't match the one saved with this name.", locked: "Too many wrong PINs. Wait 15 minutes and try again.", missing: "Type your name and a PIN of at least 4 numbers.", big: "Your progress is too big to save. Tell Claude.", server: "The sync server had a problem. Try again in a minute." };
+  const errText = r => ERR[r && r.err] || "Couldn't reach the sync server. Check your internet.";
+
+  async function push(){
+    if (!available || !C) return;
+    if (busy){ again = true; return; }
+    busy = true; set("saving");
+    try{
+      const st = RP.fresh(), code = await RP.pack();
+      const r = await post({ k: "save", name: C.name, pin: C.pin, code, n: st.stats.n });
+      if (r && r.ok){ C.ts = r.ts; C.dirty = false; C.at = Date.now(); S.at = C.at; wr(C); set("saved"); }
+      else set("error", errText(r));
+    }catch(e){ set("offline", "Saved on this device. It'll sync when you're back online."); }
+    busy = false; if (again){ again = false; push(); }
+  }
+  function soon(){ clearTimeout(timer); timer = setTimeout(push, 2500); }
+  async function apply(code){
+    const ns = await RP.unpack(code);
+    applying = true; try{ RP.replace(ns); } finally{ applying = false; }
+    pulled.forEach(f => { try{ f(); }catch(e){} });
+  }
+  /* on page open: take the cloud copy if it's newer, or send ours if we changed while offline */
+  async function pull(){
+    if (!available || !C) return;
+    set("saving", "Checking for progress from your other devices…");
+    try{
+      const r = await get({ k: "load", name: C.name, pin: C.pin });
+      if (!r || !r.ok){ set("error", errText(r)); return; }
+      if (!r.found){ await push(); return; }
+      if (r.ts > (C.ts || 0)){
+        if (C.dirty && RP.fresh().stats.n > r.n){ await push(); return; }
+        try{ await apply(r.code); }catch(e){ set("error", e && e.message === "version" ? "Your other device has a different version of the questions. Refresh that page, then open this one again." : "Couldn't read the saved progress."); return; }
+        C.ts = r.ts; C.dirty = false; C.at = Date.now(); S.at = C.at; wr(C); set("saved");
+      } else if (C.dirty) await push();
+      else set("saved");
+    }catch(e){ set("offline", "Offline. Your progress is saved on this device."); }
+  }
+  /* first time on a device: returns a message for the page, or throws an Error with a message to show */
+  async function connect(name, pin){
+    name = String(name || "").trim(); pin = String(pin || "").replace(/\D/g, "");
+    if (!name || pin.length < 4) throw new Error(ERR.missing);
+    let r; try{ r = await get({ k: "load", name, pin }); }catch(e){ throw new Error("Couldn't reach the sync server. Check your internet."); }
+    if (!r || !r.ok) throw new Error(errText(r));
+    const local = RP.fresh().stats.n;
+    C = { name, pin, ts: 0, dirty: false, at: 0 }; wr(C);
+    if (!r.found){ await push(); return `Sync is on. Your progress is saved under ${name}. On your other devices, turn on sync with the same name and PIN.`; }
+    if (local > r.n && !confirm(`This device has ${local} answers, and your saved progress has ${r.n}.\n\nOK = keep this device's progress (it replaces the saved copy).\nCancel = load the saved progress onto this device.`)){ /* fall through to load */ }
+    else if (local > r.n){ C.dirty = true; wr(C); await push(); return `Sync is on. This device's progress (${local} answers) is now your saved copy.`; }
+    try{ await apply(r.code); }catch(e){ throw new Error("Your saved progress is from a different version of the questions. Refresh the page and try again."); }
+    C.ts = r.ts; C.at = Date.now(); S.at = C.at; wr(C); set("saved");
+    return `Sync is on. Loaded your progress (${r.n} answers).`;
+  }
+  function disconnect(){ C = null; wr(null); set("off"); }
+  async function flag(q, note, who){
+    if (!available) return false;
+    try{ await post({ k: "flag", qid: q.id, stem: q.q, note: note || "", name: (C && C.name) || who || "" }); return true; }catch(e){ return false; }
+  }
+  if (available && typeof RP === "object"){
+    RP.onChange(() => { if (applying || !C) return; C.dirty = true; wr(C); soon(); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && C && C.dirty){ clearTimeout(timer); push(); } });
+    window.addEventListener("storage", e => { if (e.key === K) C = rd(); });
+  }
+  return { available, get on(){ return !!C; }, get name(){ return C ? C.name : ""; }, state: S, onStatus(f){ subs.push(f); }, onPull(f){ pulled.push(f); }, pull, push, connect, disconnect, flag };
+})();

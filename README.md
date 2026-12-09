@@ -14,6 +14,10 @@ A free group quiz site for PN III. Pick **Exam 1, 2, 3, 4, 5** or the **Final**.
 Phones connect directly to the host's screen, so the host keeps their tab open while the group plays.
 If someone can't connect on school or hospital Wi-Fi, switching to phone data usually fixes it.
 
+## Sync, study log and question reports (Google Sheet)
+`src/apps_script/Code.gs` runs as a Google Apps Script web app on Mindy's Google Sheet. Its address goes in `SYNC_URL` in `sync.js`.
+It saves each person's progress under their name + PIN (PIN stored as a hash; 8 wrong PINs lock that name for 15 minutes), keeps the study log and open rooms for the admin page (`index.html#admin`, password set in Code.gs), and collects "Report a problem with this question" reports (Flags tab; type anything in "done?" to clear one). With `SYNC_URL` empty, all of this is hidden.
+
 ## Updating questions
 Exam 1 and Exam 4 questions are written per lecture in `src/*_bank.py`; Exams 2 and 3 live in `src/imported/`.
 Run `python3 src/gen_questions.py` to rebuild `questions.js`. Exam 5 lectures get their own `src/ex5*_bank.py` files.

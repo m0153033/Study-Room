@@ -239,6 +239,7 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
 <script src="questions.js"></script>
 <script src="progress.js"></script>
 <script src="ngn.js"></script>
+<script src="sync.js"></script>
 <script>
 /* ============ PRACTICE EXAM ============
    Feels like the real test: a set number of questions spread across the lectures the way the exam spreads them
@@ -436,7 +437,7 @@ function vRes(){
     return `<div class="bar" style="grid-template-columns:minmax(0,1fr) 110px 56px"><span class="lbl" style="white-space:normal;color:var(--ink)">${esc(TOPICS[t])}</span><div class="track"><div class="fill" style="width:${pp}%;background:${pp >= 80 ? "var(--ok)" : pp >= 60 ? "var(--amber)" : "var(--bad)"}"></div></div><span class="mono" style="text-align:right">${r}/${k}</span></div>`; }).join("");
   const rows = shown.map(id => { const q = QOF(id), ok = grade(q, E.ans[id]), i = E.qs.indexOf(id), blank = !answeredQ(q, E.ans[id]);
     return `<details class="qrow"><summary><span class="mk ${ok ? "ok" : "bad"}" aria-label="${ok ? "Right" : "Missed"}">${ok ? "✓" : "✗"}</span><span><span>${i + 1}. ${esc(q.q)}</span><br><span class="muted" style="font-size:13px">${esc(TOPICS[q.t])}${NG.isNgn(q) ? " · NGN " + esc(NG.LABEL[q.type]) : ""}${blank ? " · left blank" : ""}${E.flag[id] ? " · ⚑ flagged" : ""}</span></span></summary>
-      <div class="body">${NG.caseHTML(q)}${NG.isNew(q) ? `${blank ? "" : `<p class="muted">${esc(NG.scoreText(q, E.ans[id]))}</p>`}${NG.view(q, E.ans[id], E.ord[i], true)}` : optHTML(q, id, true)}<div class="rationale">${esc(q.r)}</div>${NG.isNew(q) ? NG.whyHTML(q) : whyHTML(q, id)}</div></details>`; }).join("");
+      <div class="body">${NG.caseHTML(q)}${NG.isNew(q) ? `${blank ? "" : `<p class="muted">${esc(NG.scoreText(q, E.ans[id]))}</p>`}${NG.view(q, E.ans[id], E.ord[i], true)}` : optHTML(q, id, true)}<div class="rationale">${esc(q.r)}</div>${NG.isNew(q) ? NG.whyHTML(q) : whyHTML(q, id)}${SYNC.available ? `<button class="linkbtn" data-act="flagq" data-id="${esc(id)}" style="align-self:flex-start;font-size:14px">Report a problem with this question</button>` : ""}</div></details>`; }).join("");
   return `<div class="stack" style="gap:18px">
     ${V.auto ? `<p class="banner">Time ran out, so your exam was submitted.</p>` : ""}
     <div class="card hero"><div class="ring"><svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="70" fill="none" stroke="var(--sunk)" stroke-width="16"/>${p ? `<circle cx="85" cy="85" r="70" fill="none" stroke="var(--accent)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 70 * p / 100} 999"/>` : ""}</svg><div class="pct"><div><b>${p}%</b><span>${E.right} of ${n} right</span></div></div></div>
@@ -459,6 +460,8 @@ function render(){
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
+  if (act === "flagq"){ const note = prompt("What looks wrong with this question? (optional)"); if (note === null) return;
+    SYNC.flag(QOF(b.dataset.id), note).then(ok => { b.textContent = ok ? "Thanks, reported." : "Couldn't send. Check your internet."; b.disabled = true; }); return; }
   if (act === "ng"){ const q = curQ(); E.ans[q.id] = NG.click(b, q, E.ans[q.id]); LS.set(CUR, E); render(); }
   else if (act === "ngclear"){ const q = curQ(); E.ans[q.id] = NG.blank(q); LS.set(CUR, E); render(); }
   else if (act === "ngtab"){ NG.setTab(+b.dataset.tab); render(); }
@@ -492,6 +495,7 @@ document.addEventListener("change", e => { const el = e.target; if (el.dataset &
 document.addEventListener("toggle", e => { if (e.target.id === "navCard") V.showNav = e.target.open; }, true);
 render();
 if (E && !E.done) startTimer();
+SYNC.pull();
 </script>
 
 </body></html>

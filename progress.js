@@ -118,7 +118,7 @@ const RP = (() => {
     }
     ST.c[k] = x;
     ST.recent = [k].concat(ST.recent).slice(0, 4);
-    save();
+    save(); changed();
     return { k, ok, conf, note, tone, before, after: cat(x), prev };
   }
   /* "I misread / misclicked": undo the penalty, give no credit. */
@@ -128,14 +128,62 @@ const RP = (() => {
     p.last = ST.step; p.lq = q.id; p.n = (ST.c[k] || {}).n || p.n;
     ST.c[k] = p; ST.stats.ov = (ST.stats.ov || 0) + 1;
     const h = ST.qh[q.id]; if (h){ h[0] = 1; h[2] = Math.max(0, h[2] - 1); h[1]++; }
-    save();
+    save(); changed();
     return cat(p);
   }
+  /* change listeners (sync uses this to save to the cloud a few seconds after you answer) */
+  const subs = []; const changed = () => subs.forEach(f => { try{ f(); }catch(e){} });
+  function onChange(f){ subs.push(f); }
   function set(patch){ fresh(); Object.assign(ST, patch); save(); }
-  function replace(ns){ ST = ns; save(); }
+  function replace(ns){ ST = ns; save(); changed(); }
+
+  /* ---------- progress code (QR / link / paste / cloud sync) ----------
+     PN3R2.<z|t><base64url>: concepts listed by position in ALL, numbers in base 36, then deflate when the browser can.
+     After a "|", the per-question history: position in ALLQ, last result, times right, times missed, how long ago.
+     Times older than 32 answers ago are rounded to 16 so the code stays small. Fingerprints of ALL and ALLQ guard against
+     two devices holding different question-bank versions (the question list is skipped, not refused, if only ALLQ differs). */
+const sig = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return (h % 1679616).toString(36); };
+const ALLSIG = sig(ALL.join("~")), BANKSIG = sig(ALLQ.map(q => q.id).join("~"));
+const b64u = { enc(u8){ let s = ""; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); },
+  dec(t){ t = t.replace(/-/g, "+").replace(/_/g, "/"); const s = atob(t + "===".slice((t.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); } };
+async function pipe(u8, Stream){ return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer()); }
+async function pack(withQ){
+  fresh(); const s = ST;
+  const b = n => Math.max(0, Math.round(n || 0)).toString(36);
+  const ago = n => { n = Math.max(0, Math.round(n || 0)); return b(n < 32 ? n : Math.round(n / 16) * 16); };  // exact when recent; older only orders the queue
+  const out = [ALLSIG, b(s.step), b(s.stats.n)]; let prev = -1;
+  ALL.forEach((k, i) => { const x = s.c[k]; if (!x) return;
+    const last = x.last || 0;
+    out.push([b(i - prev), x.lv + (x.danger ? 3 : 0), ago(s.step - last), x.lv === 1 ? ago(s.step - x.at) : "", b(x.n)].concat(x.ts && x.lv < 2 ? [b(x.ts)] : []).join("."));
+    prev = i; });
+  let txt = out.join(",");
+  if (withQ !== false){
+    const qs = Object.keys(s.qh).map(id => [QIX[id], s.qh[id]]).filter(a => a[0] != null).sort((a, c) => a[0] - c[0]);
+    let p = -1;
+    txt += "|" + [BANKSIG].concat(qs.map(([i, h]) => { const e = [b(i - p), h[0], b(h[1]), h[2] ? b(h[2]) : "", ago(s.step - h[3])].join("."); p = i; return e; })).join(",");
+  }
+  const raw = new TextEncoder().encode(txt);
+  if (typeof CompressionStream === "function"){ try{ return "PN3R2.z" + b64u.enc(await pipe(raw, CompressionStream)); }catch(e){} }
+  return "PN3R2.t" + b64u.enc(raw);
+}
+async function unpack(code){
+  const m = String(code).trim().match(/PN3R2\.([zt])([A-Za-z0-9_-]+)/); if (!m) throw new Error("bad");
+  let raw = b64u.dec(m[2]); if (m[1] === "z") raw = await pipe(raw, DecompressionStream);
+  const [cpart, qpart] = new TextDecoder().decode(raw).split("|");
+  const parts = cpart.split(","), p = n => parseInt(n || "0", 36);
+  if (parts[0] !== ALLSIG) throw new Error("version");
+  const ns = blank(); ns.step = p(parts[1]); ns.stats.n = p(parts[2]); ns.scope = ST.scope; ns.scopeT = ST.scopeT; ns.len = ST.len; let i = -1;
+  parts.slice(3).forEach(e => { const a = e.split("."); i += p(a[0]); const k = ALL[i]; if (!k) throw new Error("bad");
+    const lv = +a[1] % 3, last = ns.step - p(a[2]);
+    ns.c[k] = { lv, at: lv === 1 ? Math.min(last, ns.step - p(a[3])) : -99, last, n: p(a[4]), danger: +a[1] >= 3, lq: null, ts: p(a[5]) }; });
+  if (qpart){ const qp = qpart.split(","); if (qp[0] === BANKSIG){ let j = -1;
+    qp.slice(1).forEach(e => { const a = e.split("."); j += p(a[0]); const q = ALLQ[j]; if (!q) return;
+      const h = [+a[1], p(a[2]), p(a[3]), ns.step - p(a[4])]; ns.qh[q.id] = h; ns.seen[q.id] = Math.max(1, h[1] + h[2]); }); } }
+  return ns;
+}
 
   return { GAP, THINK, KEY, ALL, ALLQ, Q, NGNL, NGNC, ngnMode, usable, BYC, QIX, EXAM_OF, TOPICS_IN, tOf, cOf, W, cname, keyOf, isHi,
     get ST(){ return ST; }, blank, load, save, fresh, set, replace,
     val, cat, score, counts, pct, keysOfExam, keysOfTopic, inScope, doneIn, doneCount, isMast,
-    nextConcept, questionFor, record, undo };
+    nextConcept, questionFor, record, undo, onChange, pack, unpack, ALLSIG };
 })();
