@@ -1,0 +1,237 @@
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><b>Study Room</b><span class="muted">· Practice exam</span></div>
+    <div class="row" style="gap:6px"><span id="hdrTimer" class="pill accent" hidden></span><a class="linkbtn" href="index.html" id="backLink">Back to Study Room</a></div>
+  </div>
+  <section id="scr" aria-live="polite"></section>
+</div>
+<script src="questions.js"></script>
+<script src="progress.js"></script>
+<script>
+/* ============ PRACTICE EXAM ============
+   Feels like the real test: a set number of questions spread across the lectures the way the exam spreads them
+   (BLUEPRINT: [questions, select-all questions] per lecture when we know it), optional timer, no answers shown
+   until you submit, flag questions to come back to, then a full review.
+   Every answer counts toward readiness when you submit: right counts like "I think so", but a right answer you
+   flagged counts like a guess (no credit), and a blank or wrong answer is a miss. */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const letter = i => String.fromCharCode(65 + i);
+const LS = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }, del(k){ try{ localStorage.removeItem(k); }catch(e){} } };
+const CUR = "pn3exam_cur", HIST = "pn3exam_hist", SET = "pn3exam_set";
+const QOF = id => BANK[RP.QIX[id]];
+const exName = id => id === "final" ? "Final" : (EXAMS.find(e => e.id === id) || {}).name || "";
+const topicsOf = id => id === "final" ? RP.TOPICS_IN.slice() : RP.TOPICS_IN.filter(t => RP.EXAM_OF[t] === id);
+const hasBP = id => id !== "final" && topicsOf(id).every(t => BLUEPRINT[t]);
+const fullSize = id => hasBP(id) ? topicsOf(id).reduce((a, t) => a + BLUEPRINT[t][0], 0) : id === "final" ? 100 : 50;
+const TIMES = [0, 1, 1.5, 2];
+function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function grade(q, a){
+  if (a == null) return false;
+  if (q.type === "mc") return a === q.a;
+  if (!Array.isArray(a) || !a.length) return false;
+  const s = [...a].sort((x, y) => x - y), k = [...q.a].sort((x, y) => x - y);
+  return s.length === k.length && s.every((v, i) => v === k[i]);
+}
+const answered = a => a != null && !(Array.isArray(a) && !a.length);
+const fmtT = ms => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+
+/* ---------- building the exam ---------- */
+/* split n across items by weight, largest remainder, so the parts add up exactly */
+function split(n, ws){ const tot = ws.reduce((a, b) => a + b, 0) || 1, raw = ws.map(w => n * w / tot), out = raw.map(Math.floor);
+  let left = n - out.reduce((a, b) => a + b, 0); raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0){ out[i]++; left--; } }); return out; }
+function plan(id, size){
+  const ts = topicsOf(id);
+  if (hasBP(id)){ const n = split(size, ts.map(t => BLUEPRINT[t][0])); return ts.map((t, i) => [t, n[i], Math.min(n[i], Math.round(BLUEPRINT[t][1] * size / fullSize(id)))]); }
+  const n = split(size, ts.map(t => RP.keysOfTopic(t).length)), s = split(Math.round(size * 0.15), n);   // about 15% select-all, spread over the whole exam
+  return ts.map((t, i) => [t, n[i], Math.min(n[i], s[i])]);
+}
+/* per lecture: different concepts first (key concepts more likely), freshest question of the wanted type */
+function pickTopic(t, n, nSata, used){
+  const seen = RP.ST.seen, out = [];
+  let cs = RP.keysOfTopic(t).map(k => [k, Math.random() + (RP.W(k) === 2 ? 0.6 : 0)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const order = []; while (order.length < n && cs.length){ order.push(...cs.slice(0, n - order.length)); }   // wraps if a lecture has fewer concepts than questions
+  let sataLeft = nSata;
+  order.forEach(k => {
+    const pool = RP.BYC[k].filter(q => !used.has(q.id)); if (!pool.length) return;
+    const want = sataLeft > 0 && pool.some(q => q.type === "sata") ? "sata" : "mc";
+    const typed = pool.filter(q => q.type === want), src = typed.length ? typed : pool;
+    const min = Math.min(...src.map(q => seen[q.id] || 0)), q = shuffle(src.filter(q => (seen[q.id] || 0) === min))[0];
+    if (q.type === "sata") sataLeft--; used.add(q.id); out.push(q.id);
+  });
+  return out;
+}
+function build(id, size, perQ){
+  RP.fresh();
+  const used = new Set(), ids = [];
+  plan(id, size).forEach(([t, n, s]) => ids.push(...pickTopic(t, n, s, used)));
+  const qs = shuffle(ids);
+  const E = { id, size: qs.length, qs, ord: qs.map(x => shuffle(QOF(x).o.map((_, i) => i))), ans: {}, flag: {}, i: 0, start: Date.now(), perQ, ends: perQ ? Date.now() + qs.length * perQ * 60000 : 0, done: false };
+  LS.set(CUR, E); return E;
+}
+
+/* ---------- state ---------- */
+const SETUP = Object.assign({ id: null, half: false, perQ: 1.5 }, LS.get(SET, {}));
+if (!SETUP.id || !topicsOf(SETUP.id).length) SETUP.id = (EXAMS.slice().reverse().find(e => topicsOf(e.id).length) || {}).id || "final";
+let E = LS.get(CUR, null);
+if (E && (!E.qs || E.qs.some(id => !QOF(id)))) { E = null; LS.del(CUR); }          // the question bank changed under a saved exam
+const V = { view: E && !E.done ? "q" : "setup", filter: "all", showNav: false, R: null };
+
+/* ---------- taking it ---------- */
+function curQ(){ return QOF(E.qs[E.i]); }
+function pick(o){
+  const q = curQ(), id = q.id;
+  if (q.type === "sata"){ const a = E.ans[id] || []; E.ans[id] = a.includes(o) ? a.filter(x => x !== o) : a.concat(o); }
+  else E.ans[id] = E.ans[id] === o ? null : o;
+  LS.set(CUR, E); render();
+}
+function go(i){ E.i = Math.max(0, Math.min(E.qs.length - 1, i)); LS.set(CUR, E); V.view = "q"; V.showNav = false; render(); scrollTo(0, 0); }
+function submitExam(auto){
+  const blanks = E.qs.filter(id => !answered(E.ans[id])).length;
+  if (!auto && !confirm(blanks ? `Submit now? ${blanks} question${blanks === 1 ? " is" : "s are"} still blank and will count as wrong.` : "Submit your exam?")) return;
+  E.done = true; E.end = Math.min(Date.now(), E.ends || Infinity);
+  /* score + count every answer toward readiness, oldest first */
+  const per = {}; let right = 0;
+  E.qs.forEach(id => { const q = QOF(id), ok = grade(q, E.ans[id]); per[q.t] = per[q.t] || [0, 0]; per[q.t][1]++; if (ok){ per[q.t][0]++; right++; }
+    if (answered(E.ans[id])) try{ RP.record(q, ok, ok && E.flag[id] ? "guess" : "think"); }catch(e){} });   // blanks count wrong on the score, but not against readiness
+  E.right = right; E.per = per;
+  const h = LS.get(HIST, []); h.unshift({ when: Date.now(), id: E.id, n: E.qs.length, right, ms: E.end - E.start, timed: !!E.perQ, per }); LS.set(HIST, h.slice(0, 30));
+  LS.set(CUR, E); V.view = "res"; V.filter = "all"; V.auto = !!auto; render(); scrollTo(0, 0);
+}
+let tick = null;
+function startTimer(){
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const el = $("#hdrTimer");
+    if (!E || E.done || !E.ends){ el.hidden = true; return; }
+    const left = E.ends - Date.now(); el.hidden = false; el.textContent = fmtT(left) + " left";
+    el.className = "pill " + (left < 5 * 60000 ? "bad" : "accent");
+    if (left <= 0){ clearInterval(tick); submitExam(true); }
+  }, 500);
+}
+
+/* ---------- views ---------- */
+function optHTML(q, id, reveal){
+  const ord = E.ord[E.qs.indexOf(id)], a = E.ans[id], picked = q.type === "mc" ? (a == null ? [] : [a]) : (a || []), keys = q.type === "mc" ? [q.a] : q.a;
+  return `<div class="opts">${ord.map((o, pos) => { const on = picked.includes(o);
+    let cls = "opt" + (q.type === "sata" ? " sata" : "");
+    if (reveal){ if (keys.includes(o)) cls += " right"; else if (on) cls += " wrongpick"; }
+    return `<button class="${cls}" ${reveal ? "disabled" : `data-act="opt" data-o="${o}"`} aria-pressed="${on}"><span class="k">${letter(pos)}</span><span class="tx">${esc(q.o[o])}</span>${reveal && on ? `<span class="picks"><span class="pill">your pick</span></span>` : ""}</button>`; }).join("")}</div>`;
+}
+function whyHTML(q, id){
+  if (!q.w || !q.w.length) return "";
+  const ord = E.ord[E.qs.indexOf(id)], keys = q.type === "mc" ? [q.a] : q.a, wrong = q.o.map((_, i) => i).filter(i => !keys.includes(i)), why = {};
+  wrong.forEach((i, n) => { if (q.w[n]) why[i] = q.w[n]; });
+  const items = ord.map((o, pos) => why[o] ? `<li><b>${letter(pos)}.</b> <span class="opt-t">${esc(q.o[o])}</span> — ${esc(why[o])}</li>` : "").filter(Boolean).join("");
+  return items ? `<div class="why"><h4>${q.type === "sata" ? "Why the others don't belong" : "Why the other choices are wrong"}</h4><ul>${items}</ul></div>` : "";
+}
+function navGrid(){
+  return `<div class="navgrid">${E.qs.map((id, i) => `<button class="nq${i === E.i ? " cur" : ""}${answered(E.ans[id]) ? " ans" : ""}${E.flag[id] ? " flg" : ""}" data-act="jump" data-i="${i}" aria-label="Question ${i + 1}${answered(E.ans[id]) ? ", answered" : ", blank"}${E.flag[id] ? ", flagged" : ""}">${i + 1}</button>`).join("")}</div>
+  <p class="muted" style="font-size:13px">Filled = answered · <span style="color:var(--amber)">⚑</span> = flagged · outlined = current</p>`;
+}
+function vSetup(){
+  const exs = EXAMS.filter(e => topicsOf(e.id).length).map(e => e.id).concat("final");
+  const full = fullSize(SETUP.id), n = SETUP.half ? Math.round(full / 2) : full, mins = Math.round(n * SETUP.perQ);
+  const hist = LS.get(HIST, []);
+  const histRows = hist.slice(0, 10).map(h => { const p = Math.round(100 * h.right / h.n);
+    return `<div class="bar" style="grid-template-columns:minmax(0,1fr) 110px 48px"><span class="lbl" style="white-space:normal;color:var(--ink)"><b>${esc(exName(h.id))}</b> <span class="muted" style="font-size:13px">· ${new Date(h.when).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.right}/${h.n} · ${fmtT(h.ms)}${h.timed ? "" : " untimed"}</span></span><div class="track"><div class="fill" style="width:${p}%;background:var(--accent)"></div></div><span class="mono" style="text-align:right">${p}%</span></div>`; }).join("");
+  const last = E && E.done ? `<div class="card row" style="justify-content:space-between"><div><div class="eyebrow">Last practice exam</div><p>${esc(exName(E.id))} · ${E.right}/${E.qs.length} right</p></div><button class="btn" data-act="review">Review it</button></div>` : "";
+  return `<div class="stack" style="gap:18px">
+    <div class="stack" style="gap:8px"><h1>Practice exam</h1><p class="muted" style="max-width:62ch">Like the real test: questions spread across the lectures the way the exam spreads them, an optional timer, and no answers until you submit. Flag anything you're unsure of and come back to it. Then review every question.</p></div>
+    ${last}
+    <div class="card stack" style="gap:16px">
+      <div class="stack" style="gap:6px"><h2>Which exam?</h2><div class="chips">${exs.map(id => `<button class="chip" data-act="ex" data-ex="${id}" aria-pressed="${SETUP.id === id}">${esc(exName(id))}</button>`).join("")}</div>
+      <p class="muted" style="font-size:14px">${hasBP(SETUP.id) ? `Built from the exam blueprint: ${plan(SETUP.id, n).map(([t, k]) => `${esc(TOPICS[t])} ${k}`).join(" · ")}.` : SETUP.id === "final" ? "Every exam, spread by how many concepts each lecture has." : "No blueprint for this exam, so the questions are spread by how many concepts each lecture has."}</p></div>
+      <div class="stack" style="gap:6px"><h2>How long?</h2><div class="chips"><button class="chip" data-act="half" data-v="0" aria-pressed="${!SETUP.half}">Full exam · ${full} questions</button><button class="chip" data-act="half" data-v="1" aria-pressed="${SETUP.half}">Half · ${Math.round(full / 2)} questions</button></div></div>
+      <div class="stack" style="gap:6px"><h2>Timer</h2><div class="chips">${TIMES.map(t => `<button class="chip" data-act="time" data-v="${t}" aria-pressed="${SETUP.perQ === t}">${t ? `${t} min per question` : "No timer"}</button>`).join("")}</div>
+      <p class="muted" style="font-size:14px">${SETUP.perQ ? `${fmtT(mins * 60000)} for ${n} questions. The clock keeps running if you leave the page, and the exam submits itself when time runs out.` : "Take as long as you need. Your time is still shown in the results."}</p></div>
+      <div class="row"><button class="btn primary big" data-act="start">Start the exam</button></div>
+    </div>
+    ${histRows ? `<div class="card stack" style="gap:10px"><div class="eyebrow">Your practice exams</div>${histRows}</div>` : ""}
+  </div>`;
+}
+function vQ(){
+  const q = curQ(), id = q.id, last = E.i === E.qs.length - 1, nAns = E.qs.filter(x => answered(E.ans[x])).length;
+  return `<div class="stack" style="gap:14px">
+    <div class="row" style="justify-content:space-between"><span class="eyebrow">Question ${E.i + 1} of ${E.qs.length} · ${nAns} answered</span>
+      <button class="btn ${E.flag[id] ? "flagon" : ""}" data-act="flag" aria-pressed="${!!E.flag[id]}">${E.flag[id] ? "⚑ Flagged" : "⚐ Flag"}</button></div>
+    <div class="card stack" style="gap:16px">
+      <div class="stem">${esc(q.q)}</div>${q.type === "sata" && !/select all/i.test(q.q) ? `<p class="muted" style="margin-top:-8px">Select all that apply.</p>` : ""}
+      ${optHTML(q, id, false)}
+    </div>
+    <div class="row" style="justify-content:space-between"><button class="btn" data-act="prev" ${E.i ? "" : "disabled"}>← Back</button>
+      ${last ? `<button class="btn primary big" data-act="toReview">Review and submit</button>` : `<button class="btn primary big" data-act="next">Next →</button>`}</div>
+    <details class="card" ${V.showNav ? "open" : ""} id="navCard"><summary style="cursor:pointer;font-weight:700">All questions${Object.keys(E.flag).filter(k => E.flag[k]).length ? ` · ${Object.keys(E.flag).filter(k => E.flag[k]).length} flagged` : ""}</summary><div class="stack" style="gap:8px;margin-top:10px">${navGrid()}
+      <div class="row"><button class="btn" data-act="toReview">Review and submit</button><button class="linkbtn" data-act="quit">Quit this exam</button></div></div></details>
+  </div>`;
+}
+function vReview(){
+  const blanks = E.qs.filter(id => !answered(E.ans[id])).length, flags = E.qs.filter(id => E.flag[id]).length;
+  return `<div class="stack" style="gap:16px"><div class="card stack" style="gap:12px"><div class="eyebrow">Before you submit</div>
+    <h2>${E.qs.length - blanks} of ${E.qs.length} answered</h2>
+    <p class="muted">${blanks ? `<b style="color:var(--bad)">${blanks} blank.</b> ` : ""}${flags ? `<b style="color:var(--amber)">${flags} flagged.</b> ` : ""}Tap a number to go back to it.</p>
+    ${navGrid()}
+    <p class="muted" style="font-size:14px">Blank questions count as wrong on your score but don't change your readiness. Flagged questions you got right count as a guess (no credit), since you weren't sure.</p>
+    <div class="row"><button class="btn primary big" data-act="submit">Submit exam</button><button class="btn" data-act="jump" data-i="${E.i}">Keep working</button></div></div></div>`;
+}
+function vRes(){
+  const n = E.qs.length, p = Math.round(100 * E.right / n), ms = E.end - E.start;
+  const miss = E.qs.filter(id => !grade(QOF(id), E.ans[id])), flg = E.qs.filter(id => E.flag[id]);
+  const shown = V.filter === "miss" ? miss : V.filter === "flag" ? flg : E.qs;
+  const ts = Object.keys(E.per).sort((a, b) => E.per[a][0] / E.per[a][1] - E.per[b][0] / E.per[b][1]);
+  const bars = ts.map(t => { const [r, k] = E.per[t], pp = Math.round(100 * r / k);
+    return `<div class="bar" style="grid-template-columns:minmax(0,1fr) 110px 56px"><span class="lbl" style="white-space:normal;color:var(--ink)">${esc(TOPICS[t])}</span><div class="track"><div class="fill" style="width:${pp}%;background:${pp >= 80 ? "var(--ok)" : pp >= 60 ? "var(--amber)" : "var(--bad)"}"></div></div><span class="mono" style="text-align:right">${r}/${k}</span></div>`; }).join("");
+  const rows = shown.map(id => { const q = QOF(id), ok = grade(q, E.ans[id]), i = E.qs.indexOf(id), blank = !answered(E.ans[id]);
+    return `<details class="qrow"><summary><span class="mk ${ok ? "ok" : "bad"}" aria-label="${ok ? "Right" : "Missed"}">${ok ? "✓" : "✗"}</span><span><span>${i + 1}. ${esc(q.q)}</span><br><span class="muted" style="font-size:13px">${esc(TOPICS[q.t])}${blank ? " · left blank" : ""}${E.flag[id] ? " · ⚑ flagged" : ""}</span></span></summary>
+      <div class="body">${optHTML(q, id, true)}<div class="rationale">${esc(q.r)}</div>${whyHTML(q, id)}</div></details>`; }).join("");
+  return `<div class="stack" style="gap:18px">
+    ${V.auto ? `<p class="banner">Time ran out, so your exam was submitted.</p>` : ""}
+    <div class="card hero"><div class="ring"><svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="70" fill="none" stroke="var(--sunk)" stroke-width="16"/>${p ? `<circle cx="85" cy="85" r="70" fill="none" stroke="var(--accent)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 70 * p / 100} 999"/>` : ""}</svg><div class="pct"><div><b>${p}%</b><span>${E.right} of ${n} right</span></div></div></div>
+      <div class="stack" style="gap:8px"><div class="eyebrow">${esc(exName(E.id))} practice exam</div><h1 style="font-size:clamp(26px,4vw,38px)">${p >= 85 ? "Strong result." : p >= 75 ? "Solid. Shore up the weak spots." : "Good to know now, not on exam day."}</h1>
+      <p class="muted">Time used: <b>${fmtT(ms)}</b>${E.perQ ? ` of ${fmtT(E.qs.length * E.perQ * 60000)}` : ""} · about ${Math.round(ms / n / 1000)} seconds per question.${flg.length ? ` You flagged ${flg.length}, and got ${flg.filter(id => grade(QOF(id), E.ans[id])).length} of those right.` : ""}</p>
+      <p class="muted" style="font-size:14px">These answers now count toward your readiness: <b>${RP.pct(RP.score(RP.ALL))}% ready</b> overall.</p></div></div>
+    <div class="row">${miss.length ? `<button class="btn primary big" data-act="practice">Practice what I missed</button>` : ""}<button class="btn big" data-act="new">New practice exam</button><a class="btn ghost" href="ready.html">See my readiness</a></div>
+    <div class="card stack" style="gap:10px"><div class="eyebrow">By lecture · weakest first</div>${bars}</div>
+    <div class="card stack" style="gap:12px"><div class="eyebrow">Every question · tap one to see the answer</div>
+      <div class="chips"><button class="chip" data-act="filt" data-f="all" aria-pressed="${V.filter === "all"}">All (${n})</button><button class="chip" data-act="filt" data-f="miss" aria-pressed="${V.filter === "miss"}">Missed (${miss.length})</button>${flg.length ? `<button class="chip" data-act="filt" data-f="flag" aria-pressed="${V.filter === "flag"}">Flagged (${flg.length})</button>` : ""}</div>
+      <div class="qlist">${rows || `<p class="muted">Nothing here.</p>`}</div></div>
+  </div>`;
+}
+function render(){
+  $("#scr").innerHTML = V.view === "q" ? vQ() : V.view === "review" ? vReview() : V.view === "res" ? vRes() : vSetup();
+  $("#backLink").textContent = V.view === "q" || V.view === "review" ? "Leave (your exam is saved)" : "Back to Study Room";
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const act = b.dataset.act;
+  if (act === "ex"){ SETUP.id = b.dataset.ex; LS.set(SET, SETUP); render(); }
+  else if (act === "half"){ SETUP.half = b.dataset.v === "1"; LS.set(SET, SETUP); render(); }
+  else if (act === "time"){ SETUP.perQ = +b.dataset.v; LS.set(SET, SETUP); render(); }
+  else if (act === "start"){ const full = fullSize(SETUP.id); E = build(SETUP.id, SETUP.half ? Math.round(full / 2) : full, SETUP.perQ); V.view = "q"; startTimer(); render(); scrollTo(0, 0); }
+  else if (act === "opt") pick(+b.dataset.o);
+  else if (act === "flag"){ const id = E.qs[E.i]; E.flag[id] = !E.flag[id]; LS.set(CUR, E); render(); }
+  else if (act === "next") go(E.i + 1);
+  else if (act === "prev") go(E.i - 1);
+  else if (act === "jump") go(+b.dataset.i);
+  else if (act === "toReview"){ V.view = "review"; render(); scrollTo(0, 0); }
+  else if (act === "submit") submitExam(false);
+  else if (act === "quit"){ if (confirm("Quit this exam? Nothing from it will be scored or saved.")){ LS.del(CUR); E = null; clearInterval(tick); $("#hdrTimer").hidden = true; V.view = "setup"; render(); scrollTo(0, 0); } }
+  else if (act === "filt"){ V.filter = b.dataset.f; render(); }
+  else if (act === "review"){ V.view = "res"; V.filter = "all"; V.auto = false; render(); scrollTo(0, 0); }
+  else if (act === "new"){ V.view = "setup"; render(); scrollTo(0, 0); }
+  else if (act === "practice"){ const ks = [...new Set(E.qs.filter(id => !grade(QOF(id), E.ans[id])).map(id => RP.keyOf(QOF(id))))];
+    LS.set("pn3_handoff", { queue: shuffle(ks), label: "Practice exam misses" }); location.href = "ready.html#missed"; }
+});
+document.addEventListener("keydown", e => {
+  if (V.view !== "q" || e.metaKey || e.ctrlKey || e.altKey) return;
+  const n = parseInt(e.key, 10), q = curQ(), ord = E.ord[E.i];
+  if (n >= 1 && n <= ord.length) pick(ord[n - 1]);
+  else if (e.key === "ArrowRight" && E.i < E.qs.length - 1) go(E.i + 1);
+  else if (e.key === "ArrowLeft" && E.i > 0) go(E.i - 1);
+});
+document.addEventListener("toggle", e => { if (e.target.id === "navCard") V.showNav = e.target.open; }, true);
+render();
+if (E && !E.done) startTimer();
+</script>

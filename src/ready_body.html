@@ -130,6 +130,7 @@ function vHome(){
   </div></div>
   ${scopeCard()}
   ${danger.length ? `<div class="card stack" style="gap:8px"><div class="eyebrow" style="color:var(--bad)">Danger zone: sure but wrong</div><ul class="weak" style="margin:0;padding-left:20px">${danger.slice(0, 12).map(k => `<li>${esc(cname(k))} <span class="muted" style="font-size:14px">· ${esc(TOPICS[tOf(k)])}</span></li>`).join("")}${danger.length > 12 ? `<li class="muted">…and ${danger.length - 12} more</li>` : ""}</ul><div class="row"><button class="btn" data-act="fixDanger">Work on these now</button><span class="muted" style="font-size:14px">They also come up first in any session.</span></div></div>` : ""}
+  <a class="card row" href="exam.html" style="justify-content:space-between;text-decoration:none;color:inherit"><span><b>Practice exam</b><br><span class="muted" style="font-size:14px">A timed mock exam built like the real one. Answers count toward this %.</span></span><span class="btn">Open</span></a>
   ${countTiles(all)}
   <div class="card stack" style="gap:4px"><div class="eyebrow">By exam · tap one to see each lecture and the questions you've done</div>${EXAMS.map(examBlock).join("")}</div>
   <details class="card"><summary style="cursor:pointer;font-weight:700">How the percentage works</summary><div class="stack" style="gap:8px;margin-top:10px;max-width:70ch">
@@ -322,9 +323,11 @@ async function sendLink(){
 }
 async function loadFromHash(){
   const h = location.hash;
-  if (/^#(go|lect=)/.test(h)){
+  if (/^#(go|missed|lect=)/.test(h)){
     history.replaceState(null, "", location.pathname + location.search);
     if (h === "#go") startSession();
+    else if (h === "#missed"){ let o = null; try{ o = JSON.parse(localStorage.getItem("pn3_handoff")); localStorage.removeItem("pn3_handoff"); }catch(e){}   // from a practice exam
+      if (o && o.queue && o.queue.length) startSession({ queue: o.queue.filter(k => RP.BYC[k]), label: o.label || "Practicing misses" }); }
     else { const t = decodeURIComponent(h.slice(6)); if (TOPICS[t]){ V.lect = t; V.filter = "all"; V.view = "lect"; render(); } }
     return;
   }

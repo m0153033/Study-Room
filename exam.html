@@ -1,0 +1,434 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Practice exam · Study Room</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&display=swap">
+<style>
+/* Layout: one working surface per screen — a "charting station" card on a scrub-teal ground; big type for a tablet across the table, stacks on phones */
+:root{
+  --bg:#EEF3F2; --surface:#FFFFFF; --sunk:#E2EAE9; --ink:#10282B; --muted:#56706F; --line:#CFDCDA;
+  --accent:#0E6B70; --accent-ink:#FFFFFF; --accent-soft:#D4ECEB; --amber:#B86E00; --amber-soft:#FBEBCF;
+  --ok:#1E7F47; --ok-soft:#DDF2E4; --bad:#B53A28; --bad-soft:#F9E1DC; --qr:#FFFFFF;
+  --p1:#2a78d6; --p2:#eb6834; --p3:#1baf7a; --p4:#eda100; --p5:#e87ba4; --p6:#008300;
+  --f-display:"Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body:"Atkinson Hyperlegible", "Segoe UI", system-ui, sans-serif;
+  --f-mono:"IBM Plex Mono", ui-monospace, Menlo, monospace;
+  --r:14px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0C1819; --surface:#132527; --sunk:#0F1F21; --ink:#E4EFEE; --muted:#93AAA9; --line:#26403F;
+  --accent:#4DB6BA; --accent-ink:#06201F; --accent-soft:#163C3D; --amber:#F0B455; --amber-soft:#3A2D14;
+  --ok:#56C285; --ok-soft:#163626; --bad:#EE7A65; --bad-soft:#3E1D17;
+  --p1:#3987e5; --p2:#d95926; --p3:#199e70; --p4:#c98500; --p5:#d55181; --p6:#008300; color-scheme:dark; } }
+:root[data-theme="dark"]{
+  --bg:#0C1819; --surface:#132527; --sunk:#0F1F21; --ink:#E4EFEE; --muted:#93AAA9; --line:#26403F;
+  --accent:#4DB6BA; --accent-ink:#06201F; --accent-soft:#163C3D; --amber:#F0B455; --amber-soft:#3A2D14;
+  --ok:#56C285; --ok-soft:#163626; --bad:#EE7A65; --bad-soft:#3E1D17;
+  --p1:#3987e5; --p2:#d95926; --p3:#199e70; --p4:#c98500; --p5:#d55181; --p6:#008300; color-scheme:dark; }
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-body);font-size:17px;line-height:1.5;padding-inline:16px;padding-block:18px 40px}
+.wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+h1,h2,h3{font-family:var(--f-display);line-height:1.1;margin:0;text-wrap:balance}
+h1{font-size:clamp(30px,5vw,48px);font-weight:800;letter-spacing:-.01em}
+h2{font-size:clamp(22px,3vw,30px);font-weight:800}
+h3{font-size:18px;font-weight:600}
+p{margin:0}
+.muted{color:var(--muted)}
+.mono{font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:22px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.stack{display:flex;flex-direction:column;gap:12px}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 18px;font-weight:700;min-height:48px}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+a.btn.primary{color:var(--accent-ink)}
+.btn.primary:disabled{opacity:.45;cursor:not-allowed}
+.btn.ghost{background:transparent}
+.btn.big{font-size:19px;padding:16px 24px;min-height:58px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+input[type=text],input[inputmode]{font:inherit;font-size:20px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);width:100%;max-width:360px}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand b{font-family:var(--f-display);font-weight:800;font-size:20px}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;padding:6px}
+
+/* home */
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.mode{text-align:left;border:1px solid var(--line);background:var(--surface);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:8px;min-height:170px}
+.mode:hover{border-color:var(--accent)}
+a.mode{color:inherit;text-decoration:none}
+.mode .tag{font-family:var(--f-mono);font-size:12px;color:var(--accent);letter-spacing:.06em;text-transform:uppercase}
+.mode h3{font-size:22px}
+/* chips */
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:8px 14px;background:var(--surface);font-weight:700;font-size:15px}
+.chip[aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+.pill{display:inline-flex;align-items:center;gap:6px;font-family:var(--f-mono);font-size:12.5px;letter-spacing:.04em;text-transform:uppercase;padding:4px 10px;border-radius:999px;background:var(--sunk);color:var(--muted)}
+.pill.amber{background:var(--amber-soft);color:var(--amber)}
+.pill.accent{background:var(--accent-soft);color:var(--accent)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+/* lobby */
+.lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px}
+@media (max-width:760px){.lobby{grid-template-columns:1fr}}
+.pw{font-family:var(--f-mono);font-weight:500;font-size:clamp(40px,9vw,64px);letter-spacing:.18em;line-height:1;padding:18px 20px;border-radius:12px;background:var(--accent-soft);color:var(--ink);width:max-content;max-width:100%;overflow-wrap:anywhere}
+.pwin{font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.16em}
+.lockrow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.err{color:var(--bad);font-weight:700}
+.url{font-family:var(--f-mono);font-size:13px;word-break:break-all;background:var(--sunk);padding:8px 10px;border-radius:8px}
+.roster{display:flex;flex-wrap:wrap;gap:8px}
+.who{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:999px;padding:6px 12px 6px 8px;font-weight:700;background:var(--surface)}
+.who.done{border-color:var(--ok);background:var(--ok-soft)}
+.who .ck{font-family:var(--f-mono);font-size:12px;color:var(--ok)}
+
+/* play */
+.qhead{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center}
+.progress{height:6px;background:var(--sunk);border-radius:6px;overflow:hidden}
+.progress i{display:block;height:100%;background:var(--accent);border-radius:6px}
+.stem{font-size:clamp(20px,2.6vw,30px);line-height:1.35;font-weight:700;max-width:60ch}
+.opts{display:flex;flex-direction:column;gap:10px}
+.opt{display:flex;gap:14px;align-items:flex-start;text-align:left;width:100%;border:1.5px solid var(--line);background:var(--surface);border-radius:12px;padding:14px 16px;font-size:clamp(17px,2vw,21px);line-height:1.35}
+.opt .k{font-family:var(--f-mono);font-weight:500;min-width:28px;height:28px;border-radius:8px;display:grid;place-items:center;background:var(--sunk);flex:none;font-size:15px}
+.opt.sata .k{border-radius:6px}
+.opt[aria-pressed=true]{border-color:var(--accent);background:var(--accent-soft)}
+.opt[aria-pressed=true] .k{background:var(--accent);color:var(--accent-ink)}
+.opt:disabled{cursor:default}
+.opt.right{border-color:var(--ok);background:var(--ok-soft)}
+.opt.right .k{background:var(--ok);color:var(--surface)}
+.opt.wrongpick{border-color:var(--bad);background:var(--bad-soft)}
+.opt .picks{margin-left:auto;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;padding-left:8px}
+.opt .tx{min-width:0;flex:1}
+.mini{font-family:var(--f-mono);font-size:12px;padding:2px 8px;border-radius:999px;color:#fff;white-space:nowrap}
+.numrow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.numrow .unit{font-family:var(--f-mono);font-size:18px}
+.rationale{border-left:4px solid var(--accent);background:var(--sunk);padding:14px 16px;border-radius:0 12px 12px 0;max-width:75ch}
+.why{display:flex;flex-direction:column;gap:6px;max-width:75ch}
+.why h4{margin:0;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:500}
+.why ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.why li{border-left:3px solid var(--bad);background:var(--bad-soft);padding:8px 12px;border-radius:0 10px 10px 0;font-size:16px;line-height:1.4}
+.why li b{font-family:var(--f-mono);font-weight:500}
+.why .opt-t{font-weight:700}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.verdict{font-family:var(--f-display);font-weight:800;font-size:26px}
+.verdict.ok{color:var(--ok)} .verdict.bad{color:var(--bad)}
+.banner{padding:12px 16px;border-radius:12px;background:var(--amber-soft);color:var(--ink);border:1px solid var(--amber)}
+.answers-table{display:grid;grid-template-columns:auto 1fr auto;gap:6px 14px;align-items:center}
+.split{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+
+/* results */
+.chart{display:flex;flex-direction:column;gap:18px}
+.trow{display:grid;grid-template-columns:minmax(150px,240px) minmax(0,1fr);gap:8px 16px;align-items:start}
+@media (max-width:640px){.trow{grid-template-columns:1fr}}
+.tname{font-weight:700;line-height:1.25}
+.bars{display:flex;flex-direction:column;gap:6px}
+.bar{display:grid;grid-template-columns:minmax(64px,110px) minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14px}
+.track{height:14px;background:var(--sunk);border-radius:4px;overflow:hidden;position:relative}
+.fill{height:100%;border-radius:4px}
+.bar .lbl{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .val{font-family:var(--f-mono);text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--muted)}
+.legend span{display:inline-flex;gap:6px;align-items:center}
+.review details{border-top:1px solid var(--line);padding:10px 0}
+.review summary{cursor:pointer;font-weight:700;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.review .q{margin:8px 0 6px;font-size:15px}
+.tot{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px}
+.tot .card{padding:16px}
+.big{font-family:var(--f-display);font-weight:800;font-size:34px}
+table.adm{width:100%;border-collapse:collapse;font-size:15px}
+table.adm th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;border-bottom:1px solid var(--line);padding:8px 10px}
+table.adm td{border-bottom:1px solid var(--line);padding:9px 10px}
+table.adm .num, table.adm th:not(:first-child){text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:no-preference){.fill,.progress i{transition:width .5s ease}}
+/* readiness (shared with ready.html) */
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+@media (max-width:640px){.hero{grid-template-columns:1fr;justify-items:start}}
+.ring{position:relative;width:170px;height:170px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .pct{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .pct b{font-family:var(--f-display);font-weight:800;font-size:46px;line-height:1}
+.ring .pct span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.stackbar{display:flex;height:16px;border-radius:6px;overflow:hidden;background:var(--sunk)}
+.stackbar i{display:block;height:100%}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.counts div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.counts b{font-family:var(--f-display);font-size:24px;display:block}
+.counts span{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.conf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:520px){.conf{grid-template-columns:1fr}}
+.conf .btn{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.2}
+.conf .btn small{font-weight:400;font-size:13px;color:var(--muted)}
+.conf .btn:disabled{opacity:.45;cursor:not-allowed}
+.conf .know{border-color:var(--ok)} .conf .think{border-color:var(--amber)} .conf .guess{border-color:var(--line)}
+.lect{display:grid;grid-template-columns:minmax(0,1fr) 120px 48px;gap:10px;align-items:center;font-size:15px;padding:4px 0}
+.lect .track{height:10px}
+details.ex{border-top:1px solid var(--line);padding:10px 0}
+details.ex summary{cursor:pointer;list-style:none}
+details.ex summary::-webkit-details-marker{display:none}
+.exrow{display:grid;grid-template-columns:70px minmax(0,1fr) 48px;gap:12px;align-items:center}
+.exrow .track{height:14px}
+.weak li{margin:4px 0}
+.qrwrap{background:#fff;padding:14px;border-radius:12px;width:min(100%,520px);line-height:0}.qrwrap svg{width:100%;height:auto;display:block;shape-rendering:crispEdges}
+textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-height:90px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
+.status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qlist{display:flex;flex-direction:column;gap:8px}
+.qrow{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.qrow>summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 14px;align-items:start}
+.qrow>summary::-webkit-details-marker{display:none}
+.qrow .mk{font-weight:800;font-size:18px;line-height:1.2}
+.qrow .mk.ok{color:var(--ok)} .qrow .mk.bad{color:var(--bad)}
+.qrow .body{padding:0 14px 14px 52px;display:flex;flex-direction:column;gap:10px}
+@media (max-width:520px){.qrow .body{padding-left:14px}}
+.lenrow{display:flex;gap:8px;flex-wrap:wrap}
+.lect .lname{min-width:0}
+.lect a,.lect button.linkbtn{font-size:13px}
+/* practice exam */
+.navgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
+.nq{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-family:var(--f-mono);font-size:14px;position:relative}
+.nq.ans{background:var(--accent-soft);border-color:var(--accent)}
+.nq.cur{outline:2.5px solid var(--ink);outline-offset:1px}
+.nq.flg::after{content:"⚑";position:absolute;top:-2px;right:3px;font-size:11px;color:var(--amber)}
+.btn.flagon{background:var(--amber-soft);border-color:var(--amber);color:var(--ink)}
+</style>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand"><b>Study Room</b><span class="muted">· Practice exam</span></div>
+    <div class="row" style="gap:6px"><span id="hdrTimer" class="pill accent" hidden></span><a class="linkbtn" href="index.html" id="backLink">Back to Study Room</a></div>
+  </div>
+  <section id="scr" aria-live="polite"></section>
+</div>
+<script src="questions.js"></script>
+<script src="progress.js"></script>
+<script>
+/* ============ PRACTICE EXAM ============
+   Feels like the real test: a set number of questions spread across the lectures the way the exam spreads them
+   (BLUEPRINT: [questions, select-all questions] per lecture when we know it), optional timer, no answers shown
+   until you submit, flag questions to come back to, then a full review.
+   Every answer counts toward readiness when you submit: right counts like "I think so", but a right answer you
+   flagged counts like a guess (no credit), and a blank or wrong answer is a miss. */
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const letter = i => String.fromCharCode(65 + i);
+const LS = { get(k, d){ try{ const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }, del(k){ try{ localStorage.removeItem(k); }catch(e){} } };
+const CUR = "pn3exam_cur", HIST = "pn3exam_hist", SET = "pn3exam_set";
+const QOF = id => BANK[RP.QIX[id]];
+const exName = id => id === "final" ? "Final" : (EXAMS.find(e => e.id === id) || {}).name || "";
+const topicsOf = id => id === "final" ? RP.TOPICS_IN.slice() : RP.TOPICS_IN.filter(t => RP.EXAM_OF[t] === id);
+const hasBP = id => id !== "final" && topicsOf(id).every(t => BLUEPRINT[t]);
+const fullSize = id => hasBP(id) ? topicsOf(id).reduce((a, t) => a + BLUEPRINT[t][0], 0) : id === "final" ? 100 : 50;
+const TIMES = [0, 1, 1.5, 2];
+function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function grade(q, a){
+  if (a == null) return false;
+  if (q.type === "mc") return a === q.a;
+  if (!Array.isArray(a) || !a.length) return false;
+  const s = [...a].sort((x, y) => x - y), k = [...q.a].sort((x, y) => x - y);
+  return s.length === k.length && s.every((v, i) => v === k[i]);
+}
+const answered = a => a != null && !(Array.isArray(a) && !a.length);
+const fmtT = ms => { const s = Math.max(0, Math.round(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+
+/* ---------- building the exam ---------- */
+/* split n across items by weight, largest remainder, so the parts add up exactly */
+function split(n, ws){ const tot = ws.reduce((a, b) => a + b, 0) || 1, raw = ws.map(w => n * w / tot), out = raw.map(Math.floor);
+  let left = n - out.reduce((a, b) => a + b, 0); raw.map((r, i) => [r - out[i], i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left > 0){ out[i]++; left--; } }); return out; }
+function plan(id, size){
+  const ts = topicsOf(id);
+  if (hasBP(id)){ const n = split(size, ts.map(t => BLUEPRINT[t][0])); return ts.map((t, i) => [t, n[i], Math.min(n[i], Math.round(BLUEPRINT[t][1] * size / fullSize(id)))]); }
+  const n = split(size, ts.map(t => RP.keysOfTopic(t).length)), s = split(Math.round(size * 0.15), n);   // about 15% select-all, spread over the whole exam
+  return ts.map((t, i) => [t, n[i], Math.min(n[i], s[i])]);
+}
+/* per lecture: different concepts first (key concepts more likely), freshest question of the wanted type */
+function pickTopic(t, n, nSata, used){
+  const seen = RP.ST.seen, out = [];
+  let cs = RP.keysOfTopic(t).map(k => [k, Math.random() + (RP.W(k) === 2 ? 0.6 : 0)]).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  const order = []; while (order.length < n && cs.length){ order.push(...cs.slice(0, n - order.length)); }   // wraps if a lecture has fewer concepts than questions
+  let sataLeft = nSata;
+  order.forEach(k => {
+    const pool = RP.BYC[k].filter(q => !used.has(q.id)); if (!pool.length) return;
+    const want = sataLeft > 0 && pool.some(q => q.type === "sata") ? "sata" : "mc";
+    const typed = pool.filter(q => q.type === want), src = typed.length ? typed : pool;
+    const min = Math.min(...src.map(q => seen[q.id] || 0)), q = shuffle(src.filter(q => (seen[q.id] || 0) === min))[0];
+    if (q.type === "sata") sataLeft--; used.add(q.id); out.push(q.id);
+  });
+  return out;
+}
+function build(id, size, perQ){
+  RP.fresh();
+  const used = new Set(), ids = [];
+  plan(id, size).forEach(([t, n, s]) => ids.push(...pickTopic(t, n, s, used)));
+  const qs = shuffle(ids);
+  const E = { id, size: qs.length, qs, ord: qs.map(x => shuffle(QOF(x).o.map((_, i) => i))), ans: {}, flag: {}, i: 0, start: Date.now(), perQ, ends: perQ ? Date.now() + qs.length * perQ * 60000 : 0, done: false };
+  LS.set(CUR, E); return E;
+}
+
+/* ---------- state ---------- */
+const SETUP = Object.assign({ id: null, half: false, perQ: 1.5 }, LS.get(SET, {}));
+if (!SETUP.id || !topicsOf(SETUP.id).length) SETUP.id = (EXAMS.slice().reverse().find(e => topicsOf(e.id).length) || {}).id || "final";
+let E = LS.get(CUR, null);
+if (E && (!E.qs || E.qs.some(id => !QOF(id)))) { E = null; LS.del(CUR); }          // the question bank changed under a saved exam
+const V = { view: E && !E.done ? "q" : "setup", filter: "all", showNav: false, R: null };
+
+/* ---------- taking it ---------- */
+function curQ(){ return QOF(E.qs[E.i]); }
+function pick(o){
+  const q = curQ(), id = q.id;
+  if (q.type === "sata"){ const a = E.ans[id] || []; E.ans[id] = a.includes(o) ? a.filter(x => x !== o) : a.concat(o); }
+  else E.ans[id] = E.ans[id] === o ? null : o;
+  LS.set(CUR, E); render();
+}
+function go(i){ E.i = Math.max(0, Math.min(E.qs.length - 1, i)); LS.set(CUR, E); V.view = "q"; V.showNav = false; render(); scrollTo(0, 0); }
+function submitExam(auto){
+  const blanks = E.qs.filter(id => !answered(E.ans[id])).length;
+  if (!auto && !confirm(blanks ? `Submit now? ${blanks} question${blanks === 1 ? " is" : "s are"} still blank and will count as wrong.` : "Submit your exam?")) return;
+  E.done = true; E.end = Math.min(Date.now(), E.ends || Infinity);
+  /* score + count every answer toward readiness, oldest first */
+  const per = {}; let right = 0;
+  E.qs.forEach(id => { const q = QOF(id), ok = grade(q, E.ans[id]); per[q.t] = per[q.t] || [0, 0]; per[q.t][1]++; if (ok){ per[q.t][0]++; right++; }
+    if (answered(E.ans[id])) try{ RP.record(q, ok, ok && E.flag[id] ? "guess" : "think"); }catch(e){} });   // blanks count wrong on the score, but not against readiness
+  E.right = right; E.per = per;
+  const h = LS.get(HIST, []); h.unshift({ when: Date.now(), id: E.id, n: E.qs.length, right, ms: E.end - E.start, timed: !!E.perQ, per }); LS.set(HIST, h.slice(0, 30));
+  LS.set(CUR, E); V.view = "res"; V.filter = "all"; V.auto = !!auto; render(); scrollTo(0, 0);
+}
+let tick = null;
+function startTimer(){
+  clearInterval(tick);
+  tick = setInterval(() => {
+    const el = $("#hdrTimer");
+    if (!E || E.done || !E.ends){ el.hidden = true; return; }
+    const left = E.ends - Date.now(); el.hidden = false; el.textContent = fmtT(left) + " left";
+    el.className = "pill " + (left < 5 * 60000 ? "bad" : "accent");
+    if (left <= 0){ clearInterval(tick); submitExam(true); }
+  }, 500);
+}
+
+/* ---------- views ---------- */
+function optHTML(q, id, reveal){
+  const ord = E.ord[E.qs.indexOf(id)], a = E.ans[id], picked = q.type === "mc" ? (a == null ? [] : [a]) : (a || []), keys = q.type === "mc" ? [q.a] : q.a;
+  return `<div class="opts">${ord.map((o, pos) => { const on = picked.includes(o);
+    let cls = "opt" + (q.type === "sata" ? " sata" : "");
+    if (reveal){ if (keys.includes(o)) cls += " right"; else if (on) cls += " wrongpick"; }
+    return `<button class="${cls}" ${reveal ? "disabled" : `data-act="opt" data-o="${o}"`} aria-pressed="${on}"><span class="k">${letter(pos)}</span><span class="tx">${esc(q.o[o])}</span>${reveal && on ? `<span class="picks"><span class="pill">your pick</span></span>` : ""}</button>`; }).join("")}</div>`;
+}
+function whyHTML(q, id){
+  if (!q.w || !q.w.length) return "";
+  const ord = E.ord[E.qs.indexOf(id)], keys = q.type === "mc" ? [q.a] : q.a, wrong = q.o.map((_, i) => i).filter(i => !keys.includes(i)), why = {};
+  wrong.forEach((i, n) => { if (q.w[n]) why[i] = q.w[n]; });
+  const items = ord.map((o, pos) => why[o] ? `<li><b>${letter(pos)}.</b> <span class="opt-t">${esc(q.o[o])}</span> — ${esc(why[o])}</li>` : "").filter(Boolean).join("");
+  return items ? `<div class="why"><h4>${q.type === "sata" ? "Why the others don't belong" : "Why the other choices are wrong"}</h4><ul>${items}</ul></div>` : "";
+}
+function navGrid(){
+  return `<div class="navgrid">${E.qs.map((id, i) => `<button class="nq${i === E.i ? " cur" : ""}${answered(E.ans[id]) ? " ans" : ""}${E.flag[id] ? " flg" : ""}" data-act="jump" data-i="${i}" aria-label="Question ${i + 1}${answered(E.ans[id]) ? ", answered" : ", blank"}${E.flag[id] ? ", flagged" : ""}">${i + 1}</button>`).join("")}</div>
+  <p class="muted" style="font-size:13px">Filled = answered · <span style="color:var(--amber)">⚑</span> = flagged · outlined = current</p>`;
+}
+function vSetup(){
+  const exs = EXAMS.filter(e => topicsOf(e.id).length).map(e => e.id).concat("final");
+  const full = fullSize(SETUP.id), n = SETUP.half ? Math.round(full / 2) : full, mins = Math.round(n * SETUP.perQ);
+  const hist = LS.get(HIST, []);
+  const histRows = hist.slice(0, 10).map(h => { const p = Math.round(100 * h.right / h.n);
+    return `<div class="bar" style="grid-template-columns:minmax(0,1fr) 110px 48px"><span class="lbl" style="white-space:normal;color:var(--ink)"><b>${esc(exName(h.id))}</b> <span class="muted" style="font-size:13px">· ${new Date(h.when).toLocaleDateString(undefined, { month: "short", day: "numeric" })} · ${h.right}/${h.n} · ${fmtT(h.ms)}${h.timed ? "" : " untimed"}</span></span><div class="track"><div class="fill" style="width:${p}%;background:var(--accent)"></div></div><span class="mono" style="text-align:right">${p}%</span></div>`; }).join("");
+  const last = E && E.done ? `<div class="card row" style="justify-content:space-between"><div><div class="eyebrow">Last practice exam</div><p>${esc(exName(E.id))} · ${E.right}/${E.qs.length} right</p></div><button class="btn" data-act="review">Review it</button></div>` : "";
+  return `<div class="stack" style="gap:18px">
+    <div class="stack" style="gap:8px"><h1>Practice exam</h1><p class="muted" style="max-width:62ch">Like the real test: questions spread across the lectures the way the exam spreads them, an optional timer, and no answers until you submit. Flag anything you're unsure of and come back to it. Then review every question.</p></div>
+    ${last}
+    <div class="card stack" style="gap:16px">
+      <div class="stack" style="gap:6px"><h2>Which exam?</h2><div class="chips">${exs.map(id => `<button class="chip" data-act="ex" data-ex="${id}" aria-pressed="${SETUP.id === id}">${esc(exName(id))}</button>`).join("")}</div>
+      <p class="muted" style="font-size:14px">${hasBP(SETUP.id) ? `Built from the exam blueprint: ${plan(SETUP.id, n).map(([t, k]) => `${esc(TOPICS[t])} ${k}`).join(" · ")}.` : SETUP.id === "final" ? "Every exam, spread by how many concepts each lecture has." : "No blueprint for this exam, so the questions are spread by how many concepts each lecture has."}</p></div>
+      <div class="stack" style="gap:6px"><h2>How long?</h2><div class="chips"><button class="chip" data-act="half" data-v="0" aria-pressed="${!SETUP.half}">Full exam · ${full} questions</button><button class="chip" data-act="half" data-v="1" aria-pressed="${SETUP.half}">Half · ${Math.round(full / 2)} questions</button></div></div>
+      <div class="stack" style="gap:6px"><h2>Timer</h2><div class="chips">${TIMES.map(t => `<button class="chip" data-act="time" data-v="${t}" aria-pressed="${SETUP.perQ === t}">${t ? `${t} min per question` : "No timer"}</button>`).join("")}</div>
+      <p class="muted" style="font-size:14px">${SETUP.perQ ? `${fmtT(mins * 60000)} for ${n} questions. The clock keeps running if you leave the page, and the exam submits itself when time runs out.` : "Take as long as you need. Your time is still shown in the results."}</p></div>
+      <div class="row"><button class="btn primary big" data-act="start">Start the exam</button></div>
+    </div>
+    ${histRows ? `<div class="card stack" style="gap:10px"><div class="eyebrow">Your practice exams</div>${histRows}</div>` : ""}
+  </div>`;
+}
+function vQ(){
+  const q = curQ(), id = q.id, last = E.i === E.qs.length - 1, nAns = E.qs.filter(x => answered(E.ans[x])).length;
+  return `<div class="stack" style="gap:14px">
+    <div class="row" style="justify-content:space-between"><span class="eyebrow">Question ${E.i + 1} of ${E.qs.length} · ${nAns} answered</span>
+      <button class="btn ${E.flag[id] ? "flagon" : ""}" data-act="flag" aria-pressed="${!!E.flag[id]}">${E.flag[id] ? "⚑ Flagged" : "⚐ Flag"}</button></div>
+    <div class="card stack" style="gap:16px">
+      <div class="stem">${esc(q.q)}</div>${q.type === "sata" && !/select all/i.test(q.q) ? `<p class="muted" style="margin-top:-8px">Select all that apply.</p>` : ""}
+      ${optHTML(q, id, false)}
+    </div>
+    <div class="row" style="justify-content:space-between"><button class="btn" data-act="prev" ${E.i ? "" : "disabled"}>← Back</button>
+      ${last ? `<button class="btn primary big" data-act="toReview">Review and submit</button>` : `<button class="btn primary big" data-act="next">Next →</button>`}</div>
+    <details class="card" ${V.showNav ? "open" : ""} id="navCard"><summary style="cursor:pointer;font-weight:700">All questions${Object.keys(E.flag).filter(k => E.flag[k]).length ? ` · ${Object.keys(E.flag).filter(k => E.flag[k]).length} flagged` : ""}</summary><div class="stack" style="gap:8px;margin-top:10px">${navGrid()}
+      <div class="row"><button class="btn" data-act="toReview">Review and submit</button><button class="linkbtn" data-act="quit">Quit this exam</button></div></div></details>
+  </div>`;
+}
+function vReview(){
+  const blanks = E.qs.filter(id => !answered(E.ans[id])).length, flags = E.qs.filter(id => E.flag[id]).length;
+  return `<div class="stack" style="gap:16px"><div class="card stack" style="gap:12px"><div class="eyebrow">Before you submit</div>
+    <h2>${E.qs.length - blanks} of ${E.qs.length} answered</h2>
+    <p class="muted">${blanks ? `<b style="color:var(--bad)">${blanks} blank.</b> ` : ""}${flags ? `<b style="color:var(--amber)">${flags} flagged.</b> ` : ""}Tap a number to go back to it.</p>
+    ${navGrid()}
+    <p class="muted" style="font-size:14px">Blank questions count as wrong on your score but don't change your readiness. Flagged questions you got right count as a guess (no credit), since you weren't sure.</p>
+    <div class="row"><button class="btn primary big" data-act="submit">Submit exam</button><button class="btn" data-act="jump" data-i="${E.i}">Keep working</button></div></div></div>`;
+}
+function vRes(){
+  const n = E.qs.length, p = Math.round(100 * E.right / n), ms = E.end - E.start;
+  const miss = E.qs.filter(id => !grade(QOF(id), E.ans[id])), flg = E.qs.filter(id => E.flag[id]);
+  const shown = V.filter === "miss" ? miss : V.filter === "flag" ? flg : E.qs;
+  const ts = Object.keys(E.per).sort((a, b) => E.per[a][0] / E.per[a][1] - E.per[b][0] / E.per[b][1]);
+  const bars = ts.map(t => { const [r, k] = E.per[t], pp = Math.round(100 * r / k);
+    return `<div class="bar" style="grid-template-columns:minmax(0,1fr) 110px 56px"><span class="lbl" style="white-space:normal;color:var(--ink)">${esc(TOPICS[t])}</span><div class="track"><div class="fill" style="width:${pp}%;background:${pp >= 80 ? "var(--ok)" : pp >= 60 ? "var(--amber)" : "var(--bad)"}"></div></div><span class="mono" style="text-align:right">${r}/${k}</span></div>`; }).join("");
+  const rows = shown.map(id => { const q = QOF(id), ok = grade(q, E.ans[id]), i = E.qs.indexOf(id), blank = !answered(E.ans[id]);
+    return `<details class="qrow"><summary><span class="mk ${ok ? "ok" : "bad"}" aria-label="${ok ? "Right" : "Missed"}">${ok ? "✓" : "✗"}</span><span><span>${i + 1}. ${esc(q.q)}</span><br><span class="muted" style="font-size:13px">${esc(TOPICS[q.t])}${blank ? " · left blank" : ""}${E.flag[id] ? " · ⚑ flagged" : ""}</span></span></summary>
+      <div class="body">${optHTML(q, id, true)}<div class="rationale">${esc(q.r)}</div>${whyHTML(q, id)}</div></details>`; }).join("");
+  return `<div class="stack" style="gap:18px">
+    ${V.auto ? `<p class="banner">Time ran out, so your exam was submitted.</p>` : ""}
+    <div class="card hero"><div class="ring"><svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="70" fill="none" stroke="var(--sunk)" stroke-width="16"/>${p ? `<circle cx="85" cy="85" r="70" fill="none" stroke="var(--accent)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${2 * Math.PI * 70 * p / 100} 999"/>` : ""}</svg><div class="pct"><div><b>${p}%</b><span>${E.right} of ${n} right</span></div></div></div>
+      <div class="stack" style="gap:8px"><div class="eyebrow">${esc(exName(E.id))} practice exam</div><h1 style="font-size:clamp(26px,4vw,38px)">${p >= 85 ? "Strong result." : p >= 75 ? "Solid. Shore up the weak spots." : "Good to know now, not on exam day."}</h1>
+      <p class="muted">Time used: <b>${fmtT(ms)}</b>${E.perQ ? ` of ${fmtT(E.qs.length * E.perQ * 60000)}` : ""} · about ${Math.round(ms / n / 1000)} seconds per question.${flg.length ? ` You flagged ${flg.length}, and got ${flg.filter(id => grade(QOF(id), E.ans[id])).length} of those right.` : ""}</p>
+      <p class="muted" style="font-size:14px">These answers now count toward your readiness: <b>${RP.pct(RP.score(RP.ALL))}% ready</b> overall.</p></div></div>
+    <div class="row">${miss.length ? `<button class="btn primary big" data-act="practice">Practice what I missed</button>` : ""}<button class="btn big" data-act="new">New practice exam</button><a class="btn ghost" href="ready.html">See my readiness</a></div>
+    <div class="card stack" style="gap:10px"><div class="eyebrow">By lecture · weakest first</div>${bars}</div>
+    <div class="card stack" style="gap:12px"><div class="eyebrow">Every question · tap one to see the answer</div>
+      <div class="chips"><button class="chip" data-act="filt" data-f="all" aria-pressed="${V.filter === "all"}">All (${n})</button><button class="chip" data-act="filt" data-f="miss" aria-pressed="${V.filter === "miss"}">Missed (${miss.length})</button>${flg.length ? `<button class="chip" data-act="filt" data-f="flag" aria-pressed="${V.filter === "flag"}">Flagged (${flg.length})</button>` : ""}</div>
+      <div class="qlist">${rows || `<p class="muted">Nothing here.</p>`}</div></div>
+  </div>`;
+}
+function render(){
+  $("#scr").innerHTML = V.view === "q" ? vQ() : V.view === "review" ? vReview() : V.view === "res" ? vRes() : vSetup();
+  $("#backLink").textContent = V.view === "q" || V.view === "review" ? "Leave (your exam is saved)" : "Back to Study Room";
+}
+
+/* ---------- events ---------- */
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const act = b.dataset.act;
+  if (act === "ex"){ SETUP.id = b.dataset.ex; LS.set(SET, SETUP); render(); }
+  else if (act === "half"){ SETUP.half = b.dataset.v === "1"; LS.set(SET, SETUP); render(); }
+  else if (act === "time"){ SETUP.perQ = +b.dataset.v; LS.set(SET, SETUP); render(); }
+  else if (act === "start"){ const full = fullSize(SETUP.id); E = build(SETUP.id, SETUP.half ? Math.round(full / 2) : full, SETUP.perQ); V.view = "q"; startTimer(); render(); scrollTo(0, 0); }
+  else if (act === "opt") pick(+b.dataset.o);
+  else if (act === "flag"){ const id = E.qs[E.i]; E.flag[id] = !E.flag[id]; LS.set(CUR, E); render(); }
+  else if (act === "next") go(E.i + 1);
+  else if (act === "prev") go(E.i - 1);
+  else if (act === "jump") go(+b.dataset.i);
+  else if (act === "toReview"){ V.view = "review"; render(); scrollTo(0, 0); }
+  else if (act === "submit") submitExam(false);
+  else if (act === "quit"){ if (confirm("Quit this exam? Nothing from it will be scored or saved.")){ LS.del(CUR); E = null; clearInterval(tick); $("#hdrTimer").hidden = true; V.view = "setup"; render(); scrollTo(0, 0); } }
+  else if (act === "filt"){ V.filter = b.dataset.f; render(); }
+  else if (act === "review"){ V.view = "res"; V.filter = "all"; V.auto = false; render(); scrollTo(0, 0); }
+  else if (act === "new"){ V.view = "setup"; render(); scrollTo(0, 0); }
+  else if (act === "practice"){ const ks = [...new Set(E.qs.filter(id => !grade(QOF(id), E.ans[id])).map(id => RP.keyOf(QOF(id))))];
+    LS.set("pn3_handoff", { queue: shuffle(ks), label: "Practice exam misses" }); location.href = "ready.html#missed"; }
+});
+document.addEventListener("keydown", e => {
+  if (V.view !== "q" || e.metaKey || e.ctrlKey || e.altKey) return;
+  const n = parseInt(e.key, 10), q = curQ(), ord = E.ord[E.i];
+  if (n >= 1 && n <= ord.length) pick(ord[n - 1]);
+  else if (e.key === "ArrowRight" && E.i < E.qs.length - 1) go(E.i + 1);
+  else if (e.key === "ArrowLeft" && E.i > 0) go(E.i - 1);
+});
+document.addEventListener("toggle", e => { if (e.target.id === "navCard") V.showNav = e.target.open; }, true);
+render();
+if (E && !E.done) startTimer();
+</script>
+
+</body></html>

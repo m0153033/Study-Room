@@ -185,6 +185,13 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
 .lenrow{display:flex;gap:8px;flex-wrap:wrap}
 .lect .lname{min-width:0}
 .lect a,.lect button.linkbtn{font-size:13px}
+/* practice exam */
+.navgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
+.nq{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-family:var(--f-mono);font-size:14px;position:relative}
+.nq.ans{background:var(--accent-soft);border-color:var(--accent)}
+.nq.cur{outline:2.5px solid var(--ink);outline-offset:1px}
+.nq.flg::after{content:"⚑";position:absolute;top:-2px;right:3px;font-size:11px;color:var(--amber)}
+.btn.flagon{background:var(--amber-soft);border-color:var(--amber);color:var(--ink)}
 </style>
 
 <div class="wrap" id="app">
@@ -768,6 +775,7 @@ function vHome(){
       <button class="mode" data-act="pick" data-role="host"><span class="tag">Group</span><h3>Host a group</h3><p class="muted">Open a room and get a one-word password. Friends open this site on any phone or laptop and type it in. No accounts or sign-ups.</p></button>
       <button class="mode" data-act="pick" data-role="player"><span class="tag">Group</span><h3>Join a group</h3><p class="muted">Type the host's password and you're in. You'll see each question and answer right here.</p></button>
       <a class="mode" href="ready.html" style="border-color:var(--accent)"><span class="tag">Solo</span><h3>Study on my own</h3><p class="muted">Pick an exam or single lectures. Rate how sure you are before each answer, see what you missed, and watch your ready % climb. Mastered concepts drop out.</p></a>
+      <a class="mode" href="exam.html"><span class="tag">Exam prep</span><h3>Practice exam</h3><p class="muted">A full-length mock exam built like the real one, with an optional timer and no answers until you submit. Then review every question and see your weakest lectures.</p></a>
       <a class="mode" href="medpass.html"><span class="tag">Medications</span><h3>Med Pass</h3><p class="muted">Learn, sort and test the meds from every exam. Pick Exam 1, 2, 3 or 4 (or all). Opens on its own page.</p></a>
     </div>
     ${READY.length ? "" : `<div class="banner">Questions are being added one lecture at a time. Check back soon.</div>`}
