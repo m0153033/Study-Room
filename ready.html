@@ -321,7 +321,7 @@ function examBlock(e){
   const lects = e.topics.filter(t => keys.some(k => tOf(k) === t)).map(t => { const tk = RP.keysOfTopic(t), tp = score(tk), dn = RP.doneCount(tk);
     const weak = tk.filter(k => cat(ST().c[k]) === "danger");
     return `<div class="lect"><span class="lname">${esc(TOPICS[t])}${weak.length ? ` <span class="pill bad">${weak.length} danger</span>` : ""}<br>${dn.n ? `<button class="linkbtn" data-act="lect" data-t="${t}">${dn.n} question${dn.n === 1 ? "" : "s"} done · ${dn.ok} right · see them</button>` : `<span class="muted" style="font-size:13px">No questions yet</span>`}</span><div class="track"><div class="fill" style="width:${pct(tp)}%;background:var(--accent)"></div></div><span class="mono" style="text-align:right">${pct(tp)}%</span></div>`; }).join("");
-  return `<details class="ex" ${V.openEx === e.id ? "open" : ""} data-ex="${e.id}"><summary><div class="exrow"><b>${esc(e.name)}</b>${stackbar(keys)}<span class="mono" style="text-align:right">${pct(p)}%</span></div><div class="muted" style="font-size:13px;margin-top:4px">${d.n} question${d.n === 1 ? "" : "s"} done · ${counts(keys).mast}/${keys.length} concepts mastered</div></summary><div class="stack" style="gap:6px;margin-top:10px">${lects}</div></details>`;
+  return `<details class="ex" ${V.openEx === e.id ? "open" : ""} data-ex="${e.id}"><summary><div class="exrow"><b>${esc(e.name)}</b>${stackbar(keys)}<span class="mono" style="text-align:right">${pct(p)}%</span></div><div class="muted" style="font-size:13px;margin-top:4px">${RP.countdownPill(e.id)} ${d.n} question${d.n === 1 ? "" : "s"} done · ${counts(keys).mast}/${keys.length} concepts mastered</div></summary><div class="stack" style="gap:6px;margin-top:10px">${lects}</div></details>`;
 }
 function optsStatic(q){
   if (NG.isNew(q)) return NG.view(q, NG.key(q), null, true) + NG.whyHTML(q);
@@ -390,6 +390,7 @@ function vHome(){
   <div class="card hero">${ring(p)}<div class="stack" style="gap:10px">
     <h1 style="font-size:clamp(26px,4vw,38px)">${started ? (p >= 0.85 ? "You're in great shape." : p >= 0.6 ? "Getting there. Keep going." : "Let's build this number up.") : "How ready are you?"}</h1>
     <p class="muted" style="max-width:60ch">${started ? `You've answered <b>${ST().stats.n}</b> questions and truly mastered <b>${c.mast}</b> of ${all.length} concepts${c.learn ? `, and you're partway on ${c.learn} more` : ""}. ${c.new ? `${c.new} concepts haven't come up yet, and they count as 0% until they do.` : ""}` : `Answer questions and rate how sure you are <b>before</b> you see the answer. Only answers you're sure of and get right count, so lucky guesses can't inflate the number. Mastered concepts drop out of the queue. Answers you give in group rooms count here too.`}</p>
+    ${(n => n ? `<p style="font-size:15px">Next up: <b>${esc(n.name)}</b> ${RP.countdownPill(n.id)}${n.id !== "final" && RP.keysOfExam(n.id).length ? ` · ${pct(score(RP.keysOfExam(n.id)))}% ready for it` : ""}</p>` : "")(RP.nextExam())}
     ${stackbar(all)}
     ${tried.length >= 5 ? `<p style="font-size:15px">Of the ${tried.length} concepts you've tried so far, you know <b>${pct(score(tried))}%</b>. That's roughly where you'd land if the rest go the same way.</p>` : ""}
   </div></div>
@@ -635,6 +636,7 @@ loadFromHash();
 SYNC.onStatus(() => { const n = $("#syncNote"); if (n && SYNC.on){ n.textContent = syncLine(); n.style.color = SYNC.state.status === "error" ? "var(--bad)" : ""; } });
 SYNC.onPull(() => { if (V.view === "home" || V.view === "lect") render(); });
 SYNC.pull();
+SYNC.track("study on my own");
 if (location.hash === "#sync"){ history.replaceState(null, "", location.pathname); setTimeout(() => { const c = $("#syncCard"); c && c.scrollIntoView({ block: "start" }); }, 50); }
 window.addEventListener("hashchange", loadFromHash);
 </script>

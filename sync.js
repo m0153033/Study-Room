@@ -17,7 +17,8 @@ const SYNC = (() => {
   async function get(params){ const r = await fetch(SYNC_URL + "?" + new URLSearchParams(Object.assign({ t: Date.now() }, params))); return r.json(); }
   async function post(o, keepalive){ const r = await fetch(SYNC_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), keepalive: !!keepalive }); return r.json(); }
   const ERR = { pin: "That PIN doesn't match the one saved with this name.", locked: "Too many wrong PINs. Wait 15 minutes and try again.", missing: "Type your name and a PIN of at least 4 numbers.", big: "Your progress is too big to save. Tell Claude.", server: "The sync server had a problem. Try again in a minute." };
-  const errText = r => ERR[r && r.err] || "Couldn't reach the sync server. Check your internet.";
+  const errText = r => r && r.err === "pin" && C ? "Your PIN doesn't match anymore (it may have been reset). Tap Turn off sync on this device, then turn it back on with your new PIN."
+    : ERR[r && r.err] || "Couldn't reach the sync server. Check your internet.";
 
   async function push(){
     if (!available || !C) return;
@@ -69,14 +70,38 @@ const SYNC = (() => {
     return `Sync is on. Loaded your progress (${r.n} answers).`;
   }
   function disconnect(){ C = null; wr(null); set("off"); }
-  async function flag(q, note, who){
+  const nick = () => { try{ return JSON.parse(localStorage.getItem("pn3e4_nick")) || ""; }catch(e){ return ""; } };
+  const who = () => (C && C.name) || nick() || "No name given";
+  /* the right answer in words, for the report sheet */
+  function ansText(q){
+    if (q.o){ const k = Array.isArray(q.a) ? q.a : [q.a]; return k.map(i => q.o[i]).join(" / "); }
+    if (q.type === "matrix") return q.rows.map((r, i) => r + " → " + q.cols[q.a[i]]).join("; ");
+    if (q.type === "cloze") return q.opts.map((o, i) => o[q.a[i]]).join(" / ");
+    if (q.type === "order") return q.items.map((x, i) => (i + 1) + ". " + x).join(" ");
+    if (q.type === "highlight") return q.segs.filter(s => s[1] === 2).map(s => s[0]).join(" / ");
+    if (q.type === "bowtie") return `${q.cond[q.condA]} | do: ${q.actA.map(i => q.act[i]).join(", ")} | monitor: ${q.monA.map(i => q.mon[i]).join(", ")}`;
+    return "";
+  }
+  async function flag(q, note){
     if (!available) return false;
-    try{ await post({ k: "flag", qid: q.id, stem: q.q, note: note || "", name: (C && C.name) || who || "" }); return true; }catch(e){ return false; }
+    try{ await post({ k: "flag", qid: q.id, stem: q.q, note: note || "", name: who(), lecture: (typeof TOPICS === "object" && TOPICS[q.t]) || q.t, ans: ansText(q) }); return true; }catch(e){ return false; }
+  }
+  /* study log for "Who's studying" (Study on my own and the Practice exam; group rooms log their own): name, mode, question count only */
+  function track(mode){
+    if (!available || typeof RP !== "object") return;
+    let pid = null; try{ pid = JSON.parse(localStorage.getItem("pn3e4_pid")); }catch(e){}
+    if (!pid){ pid = "p" + Math.random().toString(36).slice(2, 12); try{ localStorage.setItem("pn3e4_pid", JSON.stringify(pid)); }catch(e){} }
+    const sid = pid + "~" + Date.now().toString(36); let n = 0, sent = 0, t = null;
+    const send = beacon => { if (n === sent) return; sent = n; const body = JSON.stringify({ k: "study", sid, name: who(), mode, room: "", q: n });
+      try{ if (beacon && navigator.sendBeacon){ navigator.sendBeacon(SYNC_URL, new Blob([body], { type: "text/plain" })); return; } }catch(e){}
+      fetch(SYNC_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body, keepalive: true }).catch(() => {}); };
+    RP.onChange(() => { if (applying) return; n++; clearTimeout(t); t = setTimeout(send, 4000); });
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden"){ clearTimeout(t); send(true); } });
   }
   if (available && typeof RP === "object"){
     RP.onChange(() => { if (applying || !C) return; C.dirty = true; wr(C); soon(); });
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && C && C.dirty){ clearTimeout(timer); push(); } });
     window.addEventListener("storage", e => { if (e.key === K) C = rd(); });
   }
-  return { available, get on(){ return !!C; }, get name(){ return C ? C.name : ""; }, state: S, onStatus(f){ subs.push(f); }, onPull(f){ pulled.push(f); }, pull, push, connect, disconnect, flag };
+  return { available, get on(){ return !!C; }, get name(){ return C ? C.name : ""; }, state: S, onStatus(f){ subs.push(f); }, onPull(f){ pulled.push(f); }, pull, push, connect, disconnect, flag, track };
 })();

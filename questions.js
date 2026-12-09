@@ -3,7 +3,8 @@
    Exam 1 and Exam 4 are built from the lecture files one lecture at a time; Exams 2 and 3 come
    from the earlier Exam 2 and Exam 3 study rooms. No dosage math. Generated; do not hand-edit.
    ===================================================================== */
-const EXAMS = [{"id": "e1", "name": "Exam 1", "weeks": "Wk 1.1–2.3", "date": "", "topics": ["vision", "resp", "dys1", "cardinf", "male"]}, {"id": "e2", "name": "Exam 2", "weeks": "Wk 4.1–6.1", "date": "", "topics": ["e2w41", "e2w42", "e2w43", "e2w51", "e2w52", "e2w53", "e2w61"]}, {"id": "e3", "name": "Exam 3", "weeks": "Wk 6.2–9.2", "date": "", "topics": ["e3w62", "e3w71", "e3w72", "e3w73", "e3w81", "e3w82", "e3w91", "e3w92"]}, {"id": "e4", "name": "Exam 4", "weeks": "Wk 9.3–11.3", "date": "Nov 9", "topics": ["hf", "neuro", "giinf", "digest", "glucose", "blood", "teams"]}, {"id": "e5", "name": "Exam 5", "weeks": "", "date": "Nov 30", "topics": ["e5imm", "e5bowel", "e5viral", "e5skin", "e5slera", "e5ibd", "e5hiv"]}];
+const EXAMS = [{"id": "e1", "name": "Exam 1", "weeks": "Wk 1.1–2.3", "date": "", "topics": ["vision", "resp", "dys1", "cardinf", "male"]}, {"id": "e2", "name": "Exam 2", "weeks": "Wk 4.1–6.1", "date": "", "topics": ["e2w41", "e2w42", "e2w43", "e2w51", "e2w52", "e2w53", "e2w61"]}, {"id": "e3", "name": "Exam 3", "weeks": "Wk 6.2–9.2", "date": "", "topics": ["e3w62", "e3w71", "e3w72", "e3w73", "e3w81", "e3w82", "e3w91", "e3w92"]}, {"id": "e4", "name": "Exam 4", "weeks": "Wk 9.3–11.3", "date": "2026-11-09", "topics": ["hf", "neuro", "giinf", "digest", "glucose", "blood", "teams"]}, {"id": "e5", "name": "Exam 5", "weeks": "", "date": "2026-11-30", "topics": ["e5imm", "e5bowel", "e5viral", "e5skin", "e5slera", "e5ibd", "e5hiv"]}];
+const FINAL_DATE = "2026-12-08";
 const TOPICS = {
  "vision": "Wk 1.1 Visual Variations",
  "resp": "Wk 1.2 Pharm: Respiratory System",

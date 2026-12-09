@@ -1,19 +1,36 @@
 /* Study Room · Google Apps Script backend (paste this whole file into Extensions > Apps Script of the Google Sheet).
-   It does three jobs, all stored in tabs of the same Sheet (created automatically):
-     Sync      – each person's progress, saved under their name + PIN (the PIN is stored only as a hash)
-     Sessions  – study log for the admin page (name, mode, room, how many questions; never scores)
-     Rooms     – group rooms that are open right now
-     Flags     – "this question looks wrong" reports
+   Tabs in the Sheet (created automatically):
+     Who's studying   – one row per person: times studied, questions answered, last studied (updates itself)
+     Question reports – "Report a problem with this question" (type anything in "done?" when it's fixed)
+     Sync             – each person's saved progress under their name + PIN (the PIN is stored only as a hash).
+                        To reset someone's PIN: type the new PIN in their "new PIN" cell. It takes effect the next
+                        time they sync, and the cell clears itself.
+     Sessions         – the raw study log behind "Who's studying" (name, mode, room, question count; never scores)
+     Rooms            – group rooms that are open right now
    Change ADMIN_PASSWORD below before deploying. It unlocks the admin page (Who's studying + question reports). */
 
 const ADMIN_PASSWORD = "CHANGE-ME";
 
 /* ---------- helpers ---------- */
-function sheet_(name, header){
+function sheet_(name, header, pos){
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(name);
-  if (!sh){ sh = ss.insertSheet(name); sh.appendRow(header); sh.setFrozenRows(1); }
+  if (!sh){ sh = ss.insertSheet(name, pos == null ? ss.getSheets().length : pos); sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight("bold"); sh.setFrozenRows(1); }
+  else if (sh.getRange(1, 1, 1, header.length).getValues()[0].join("|") !== header.join("|")) sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight("bold");   // older version of this tab
   return sh;
+}
+const SYNC_HDR = ["key", "name", "pinHash", "code", "answers", "savedAt", "new PIN (type here to reset)"];
+function syncSheet_(){
+  const sh = sheet_("Sync", SYNC_HDR);
+  sh.getRange("G:G").setNumberFormat("@");   // keep PINs like 0123 as typed
+  return sh;
+}
+/* the owner typed a new PIN for this person: apply it once, clear the cell and any lockout */
+function applyReset_(sh, row, key){
+  const cell = sh.getRange(row, 7), v = cleanPin_(cell.getDisplayValue());
+  if (v.length < 4) return;
+  sh.getRange(row, 3).setValue(hash_(key + "|" + v)); cell.setValue("");
+  CacheService.getScriptCache().remove("bad_" + key);
 }
 function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function hash_(s){ return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)); }
@@ -35,10 +52,11 @@ function badPin_(name){ const c = CacheService.getScriptCache(), k = "bad_" + ke
 function load_(p){
   const name = normName_(p.name), pin = cleanPin_(p.pin);
   if (!name || pin.length < 4) return { ok: false, err: "missing" };
-  if (tooMany_(name)) return { ok: false, err: "locked" };
-  const sh = sheet_("Sync", ["key", "name", "pinHash", "code", "answers", "savedAt"]);
+  const sh = syncSheet_();
   const row = findRow_(sh, 1, keyName_(name));
   if (!row) return { ok: true, found: false };
+  applyReset_(sh, row, keyName_(name));
+  if (tooMany_(name)) return { ok: false, err: "locked" };
   const r = sh.getRange(row, 1, 1, 6).getValues()[0];
   if (r[2] !== hash_(keyName_(name) + "|" + pin)){ badPin_(name); return { ok: false, err: "pin" }; }
   return { ok: true, found: true, name: r[1], code: r[3], n: Number(r[4]) || 0, ts: Number(r[5]) || 0 };
@@ -48,11 +66,12 @@ function save_(p){
   const name = normName_(p.name), pin = cleanPin_(p.pin);
   if (!name || pin.length < 4 || !p.code) return { ok: false, err: "missing" };
   if (String(p.code).length > 45000) return { ok: false, err: "big" };
-  if (tooMany_(name)) return { ok: false, err: "locked" };
-  const sh = sheet_("Sync", ["key", "name", "pinHash", "code", "answers", "savedAt"]);
+  const sh = syncSheet_();
   const key = keyName_(name), ph = hash_(key + "|" + pin), ts = Date.now();
   const row = findRow_(sh, 1, key);
   if (row){
+    applyReset_(sh, row, key);
+    if (tooMany_(name)) return { ok: false, err: "locked" };
     if (sh.getRange(row, 3).getValue() !== ph){ badPin_(name); return { ok: false, err: "pin" }; }
     sh.getRange(row, 2, 1, 5).setValues([[name, ph, String(p.code), Number(p.n) || 0, ts]]);
   } else sh.appendRow([key, name, ph, String(p.code), Number(p.n) || 0, ts]);
@@ -64,15 +83,30 @@ function study_(p){
   const sh = sheet_("Sessions", ["sid", "name", "mode", "room", "questions", "updated"]);
   const row = findRow_(sh, 1, p.sid), vals = [[String(p.sid), normName_(p.name) || "?", String(p.mode || ""), String(p.room || ""), Number(p.q) || 0, new Date()]];
   if (row) sh.getRange(row, 1, 1, 6).setValues(vals); else sh.appendRow(vals[0]);
+  summary_();
+}
+/* "Who's studying": rebuilt from Sessions after each update */
+function summary_(){
+  const by = {}, now = Date.now();
+  sheet_("Sessions", ["sid", "name", "mode", "room", "questions", "updated"]).getDataRange().getValues().slice(1).forEach(r => {
+    const k = keyName_(r[1]); if (!k) return;
+    const t = new Date(r[5]).getTime() || 0, x = by[k] = by[k] || { name: normName_(r[1]), times: 0, q: 0, last: 0, modes: {} };
+    x.times++; x.q += Number(r[4]) || 0; if (t > x.last){ x.last = t; x.name = normName_(r[1]); } if (r[2]) x.modes[r[2]] = 1; });
+  const rows = Object.keys(by).map(k => by[k]).sort((a, b) => b.last - a.last)
+    .map(x => [x.name, x.times, x.q, new Date(x.last), now - x.last < 10 * 60 * 1000 ? "yes" : "", Object.keys(x.modes).join(", ")]);
+  const sh = sheet_("Who's studying", ["Name", "Times studied", "Questions answered", "Last studied", "Studying now", "How they study"], 0);
+  if (sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 6).clearContent();
+  if (rows.length){ sh.getRange(2, 1, rows.length, 6).setValues(rows); sh.getRange(2, 4, rows.length, 1).setNumberFormat("ddd mmm d, h:mm am/pm"); }
 }
 function room_(p){
   const sh = sheet_("Rooms", ["rid", "room", "host", "people", "closed", "updated"]);
   const row = findRow_(sh, 1, p.rid), vals = [[String(p.rid), String(p.room || ""), normName_(p.host), (p.people || []).map(normName_).join(", "), p.closed ? "yes" : "", new Date()]];
   if (row) sh.getRange(row, 1, 1, 6).setValues(vals); else sh.appendRow(vals[0]);
 }
+const FLAG_HDR = ["When", "Lecture", "Question", "Correct answer", "What looks wrong", "From", "Question id", "done?"];
 function flag_(p){
-  const sh = sheet_("Flags", ["when", "question id", "question", "note", "from", "done?"]);
-  sh.appendRow([new Date(), String(p.qid || ""), String(p.stem || "").slice(0, 400), String(p.note || "").slice(0, 600), normName_(p.name), ""]);
+  const sh = sheet_("Question reports", FLAG_HDR, 1);
+  sh.appendRow([new Date(), String(p.lecture || ""), String(p.stem || "").slice(0, 500), String(p.ans || "").slice(0, 400), String(p.note || "").slice(0, 600), normName_(p.name), String(p.qid || ""), ""]);
 }
 
 /* ---------- admin page data ---------- */
@@ -84,8 +118,8 @@ function admin_(){
   sheet_("Sessions", ["sid", "name", "mode", "room", "questions", "updated"]).getDataRange().getValues().slice(1).forEach(r => {
     const k = keyName_(r[1]); by[k] = by[k] || { name: normName_(r[1]), times: 0, questions: 0 }; by[k].times++; by[k].questions += Number(r[4]) || 0; });
   out.people = Object.keys(by).map(k => by[k]);
-  const fs = sheet_("Flags", ["when", "question id", "question", "note", "from", "done?"]).getDataRange().getValues().slice(1);
-  out.flags = fs.filter(r => !r[5]).slice(-50).reverse().map(r => ({ when: new Date(r[0]).getTime(), qid: r[1], stem: r[2], note: r[3], from: r[4] }));
+  const fs = sheet_("Question reports", FLAG_HDR, 1).getDataRange().getValues().slice(1);
+  out.flags = fs.filter(r => !r[7]).slice(-50).reverse().map(r => ({ when: new Date(r[0]).getTime(), lecture: r[1], stem: r[2], ans: r[3], note: r[4], from: r[5], qid: r[6] }));
   return out;
 }
 

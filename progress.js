@@ -182,7 +182,29 @@ async function unpack(code){
   return ns;
 }
 
-  return { GAP, THINK, KEY, ALL, ALLQ, Q, NGNL, NGNC, ngnMode, usable, BYC, QIX, EXAM_OF, TOPICS_IN, tOf, cOf, W, cname, keyOf, isHi,
+  /* ---------- exam dates: countdown ----------
+     when("2026-11-30") -> { label: "Mon, Nov 30", days, left: "in 3 days" | "tomorrow" | "today" | null (past) } */
+  function when(iso){
+    const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ""); if (!m) return null;
+    const d = new Date(+m[1], +m[2] - 1, +m[3]), t = new Date(); t.setHours(0, 0, 0, 0);
+    const days = Math.round((d - t) / 86400000);
+    return { date: d, days, label: d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }),
+      left: days < 0 ? null : days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days` };
+  }
+  const examWhen = id => when(id === "final" ? (typeof FINAL_DATE === "string" ? FINAL_DATE : "") : ((EXAMS.find(e => e.id === id) || {}).date || ""));
+  /* small pill: "Mon, Nov 30 · in 3 days"; amber inside a week, red on the day; past exams show just the date */
+  function countdownPill(id, short){
+    const w = examWhen(id); if (!w) return "";
+    const tone = w.left == null ? "" : w.days === 0 ? "bad" : w.days <= 7 ? "amber" : "accent";
+    return `<span class="pill ${tone}" title="${w.label}">${short && w.left ? w.left : w.label + (w.left ? " · " + w.left : "")}</span>`;
+  }
+  /* the next exam (or the Final) that hasn't happened yet */
+  function nextExam(){
+    const ids = EXAMS.map(e => e.id).concat("final").map(id => [id, examWhen(id)]).filter(([, w]) => w && w.left);
+    ids.sort((a, b) => a[1].days - b[1].days); return ids.length ? { id: ids[0][0], name: ids[0][0] === "final" ? "Final" : EXAMS.find(e => e.id === ids[0][0]).name, w: ids[0][1] } : null;
+  }
+
+  return { when, examWhen, countdownPill, nextExam, GAP, THINK, KEY, ALL, ALLQ, Q, NGNL, NGNC, ngnMode, usable, BYC, QIX, EXAM_OF, TOPICS_IN, tOf, cOf, W, cname, keyOf, isHi,
     get ST(){ return ST; }, blank, load, save, fresh, set, replace,
     val, cat, score, counts, pct, keysOfExam, keysOfTopic, inScope, doneIn, doneCount, isMast,
     nextConcept, questionFor, record, undo, onChange, pack, unpack, ALLSIG };

@@ -16,7 +16,10 @@ If someone can't connect on school or hospital Wi-Fi, switching to phone data us
 
 ## Sync, study log and question reports (Google Sheet)
 `src/apps_script/Code.gs` runs as a Google Apps Script web app on Mindy's Google Sheet. Its address goes in `SYNC_URL` in `sync.js`.
-It saves each person's progress under their name + PIN (PIN stored as a hash; 8 wrong PINs lock that name for 15 minutes), keeps the study log and open rooms for the admin page (`index.html#admin`, password set in Code.gs), and collects "Report a problem with this question" reports (Flags tab; type anything in "done?" to clear one). With `SYNC_URL` empty, all of this is hidden.
+Sheet tabs: **Who's studying** (name, times studied, questions answered, last studied, studying now), **Question reports**, **Sync** (type a new PIN in someone's "new PIN" cell to reset it), Sessions and Rooms. It saves each person's progress under their name + PIN (PIN stored as a hash; 8 wrong PINs lock that name for 15 minutes), keeps the study log and open rooms for the admin page (`index.html#admin`, password set in Code.gs), and collects "Report a problem with this question" reports (Flags tab; type anything in "done?" to clear one). With `SYNC_URL` empty, all of this is hidden.
+
+## Exam dates
+Set `date` (YYYY-MM-DD) for each exam and `FINAL_DATE` in `src/gen_questions.py`, then rebuild. The site shows a countdown next to each exam with a date, and a banner for the next one.
 
 ## Updating questions
 Exam 1 and Exam 4 questions are written per lecture in `src/*_bank.py`; Exams 2 and 3 live in `src/imported/`.

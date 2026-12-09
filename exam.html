@@ -391,7 +391,7 @@ function vSetup(){
     <div class="stack" style="gap:8px"><h1>Practice exam</h1><p class="muted" style="max-width:62ch">Like the real test: questions spread across the lectures the way the exam spreads them, an optional timer, and no answers until you submit. Flag anything you're unsure of and come back to it. Then review every question.</p></div>
     ${last}
     <div class="card stack" style="gap:16px">
-      <div class="stack" style="gap:6px"><h2>Which exam?</h2><div class="chips">${exs.map(id => `<button class="chip" data-act="ex" data-ex="${id}" aria-pressed="${SETUP.id === id}">${esc(exName(id))}</button>`).join("")}</div>
+      <div class="stack" style="gap:6px"><h2>Which exam?</h2><div class="chips">${exs.map(id => `<button class="chip" data-act="ex" data-ex="${id}" aria-pressed="${SETUP.id === id}">${esc(exName(id))}${(w => w && w.left ? " · " + w.left : "")(RP.examWhen(id))}</button>`).join("")}</div>
       <p class="muted" style="font-size:14px">${hasBP(SETUP.id) ? `Built from the exam blueprint: ${plan(SETUP.id, n).map(([t, k]) => `${esc(TOPICS[t])} ${k}`).join(" · ")}.` : SETUP.id === "final" ? "Every exam, spread by how many concepts each lecture has." : "No blueprint for this exam, so the questions are spread by how many concepts each lecture has."}</p></div>
       <div class="stack" style="gap:6px"><h2>How long?</h2><div class="chips"><button class="chip" data-act="half" data-v="0" aria-pressed="${!SETUP.half}">Full exam · ${full} questions</button><button class="chip" data-act="half" data-v="1" aria-pressed="${SETUP.half}">Half · ${Math.round(full / 2)} questions</button></div></div>
       <div class="stack" style="gap:6px"><h2>Timer</h2><div class="chips">${TIMES.map(t => `<button class="chip" data-act="time" data-v="${t}" aria-pressed="${SETUP.perQ === t}">${t ? `${t} min per question` : "No timer"}</button>`).join("")}</div>
@@ -496,6 +496,7 @@ document.addEventListener("toggle", e => { if (e.target.id === "navCard") V.show
 render();
 if (E && !E.done) startTimer();
 SYNC.pull();
+SYNC.track("practice exam");
 </script>
 
 </body></html>
