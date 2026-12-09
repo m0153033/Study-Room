@@ -17,7 +17,8 @@ const SYNC = (() => {
   async function get(params){ const r = await fetch(SYNC_URL + "?" + new URLSearchParams(Object.assign({ t: Date.now() }, params))); return r.json(); }
   async function post(o, keepalive){ const r = await fetch(SYNC_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), keepalive: !!keepalive }); return r.json(); }
   const ERR = { pin: "That PIN doesn't match the one saved with this name.", locked: "Too many wrong PINs. Wait 15 minutes and try again.", missing: "Type your name and a PIN of at least 4 numbers.", big: "Your progress is too big to save. Tell Claude.", server: "The sync server had a problem. Try again in a minute." };
-  const errText = r => r && r.err === "pin" && C ? "Your PIN doesn't match anymore (it may have been reset). Sign out on this device, then sign in again with your new PIN."
+  const errText = r => r && r.err === "reset" ? "Your PIN was reset. Sign out, then sign in again and type a new PIN. Your progress is safe."
+    : r && r.err === "pin" && C ? "Your PIN doesn't match anymore (it may have been reset). Sign out on this device, then sign in again with your new PIN."
     : ERR[r && r.err] || "Couldn't reach the sync server. Check your internet.";
 
   async function push(){
@@ -58,7 +59,7 @@ const SYNC = (() => {
   async function connect(name, pin){
     name = String(name || "").trim(); pin = String(pin || "").replace(/\D/g, "");
     if (!name || pin.length < 4) throw new Error(ERR.missing);
-    let r; try{ r = await get({ k: "load", name, pin }); }catch(e){ throw new Error("Couldn't reach the sync server. Check your internet."); }
+    let r; try{ r = await get({ k: "load", name, pin, fresh: 1 }); }catch(e){ throw new Error("Couldn't reach the sync server. Check your internet."); }
     if (!r || !r.ok) throw new Error(errText(r));
     const local = RP.fresh().stats.n;
     C = { name, pin, ts: 0, dirty: false, at: 0 }; wr(C);
@@ -67,7 +68,7 @@ const SYNC = (() => {
     else if (local > r.n){ C.dirty = true; wr(C); await push(); return `You're signed in. This device's progress (${local} answers) is now your saved copy.`; }
     try{ await apply(r.code); }catch(e){ throw new Error("Your saved progress is from a different version of the questions. Refresh the page and try again."); }
     C.ts = r.ts; C.at = Date.now(); S.at = C.at; wr(C); set("saved");
-    return `You're signed in. Loaded your progress (${r.n} answers).`;
+    return r.reset ? `Your new PIN is set: use the PIN you just typed from now on. Loaded your progress (${r.n} answers).` : `You're signed in. Loaded your progress (${r.n} answers).`;
   }
   function disconnect(){ C = null; wr(null); set("off"); }
   const nick = () => { try{ return JSON.parse(localStorage.getItem("pn3e4_nick")) || ""; }catch(e){ return ""; } };

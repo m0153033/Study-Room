@@ -811,7 +811,7 @@ function vSignin(){
     <label class="stack" style="gap:4px"><b>PIN (4 or more numbers)</b><input id="signPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></label>
     ${SIGN.err ? `<p style="color:var(--bad)">${esc(SIGN.err)}</p>` : ""}
     <div class="row"><button class="btn primary big" data-act="signGo" ${SIGN.busy ? "disabled" : ""}>${SIGN.busy ? "Signing in…" : "Sign in"}</button></div>
-    <p class="muted" style="font-size:13px">Pick a PIN you don't use for anything important. Forgot your PIN? Ask Mindy to reset it.</p></div>`;
+    <p class="muted" style="font-size:13px">Pick a PIN you don't use for anything important. <b>Forgot your PIN?</b> Ask Mindy to reset it. Your PIN is stored scrambled, so nobody can see it, not even Mindy. After the reset, you'll choose a new PIN yourself the next time you sign in, and your progress stays.</p></div>`;
 }
 async function signIn(){
   const n = $("#signName"), p = $("#signPin"); SIGN.name = n ? n.value : ""; SIGN.err = ""; SIGN.busy = true; render();

@@ -3,8 +3,9 @@
      Who's studying   – one row per person: times studied, questions answered, last studied (updates itself)
      Question reports – "Report a problem with this question" (type anything in "done?" when it's fixed)
      Sync             – each person's saved progress under their name + PIN (the PIN is stored only as a hash).
-                        To reset someone's PIN: type the new PIN in their "new PIN" cell. It takes effect the next
-                        time they sync, and the cell clears itself.
+                        To reset someone's PIN: type  reset  in their "PIN reset" cell. You never see or choose a PIN:
+                        the next time they sign in, the PIN they type becomes their new PIN, their progress loads, and
+                        the cell clears itself. Until then, their already-signed-in devices are asked to sign in again.
      Sessions         – the raw study log behind "Who's studying" (name, mode, room, question count; never scores)
      Rooms            – group rooms that are open right now
    Change ADMIN_PASSWORD below before deploying. It unlocks the admin page (Who's studying + question reports). */
@@ -19,19 +20,10 @@ function sheet_(name, header, pos){
   else if (sh.getRange(1, 1, 1, header.length).getValues()[0].join("|") !== header.join("|")) sh.getRange(1, 1, 1, header.length).setValues([header]).setFontWeight("bold");   // older version of this tab
   return sh;
 }
-const SYNC_HDR = ["key", "name", "pinHash", "code", "answers", "savedAt", "new PIN (type here to reset)"];
-function syncSheet_(){
-  const sh = sheet_("Sync", SYNC_HDR);
-  sh.getRange("G:G").setNumberFormat("@");   // keep PINs like 0123 as typed
-  return sh;
-}
-/* the owner typed a new PIN for this person: apply it once, clear the cell and any lockout */
-function applyReset_(sh, row, key){
-  const cell = sh.getRange(row, 7), v = cleanPin_(cell.getDisplayValue());
-  if (v.length < 4) return;
-  sh.getRange(row, 3).setValue(hash_(key + "|" + v)); cell.setValue("");
-  CacheService.getScriptCache().remove("bad_" + key);
-}
+const SYNC_HDR = ["key", "name", "pinHash", "code", "answers", "savedAt", "PIN reset (type reset)"];
+function syncSheet_(){ return sheet_("Sync", SYNC_HDR); }
+/* the owner typed "reset" in this person's PIN reset cell */
+const resetPending_ = (sh, row) => /\breset\b/i.test(sh.getRange(row, 7).getDisplayValue());
 function json_(o){ return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function hash_(s){ return Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)); }
 const normName_ = n => String(n || "").trim().replace(/\s+/g, " ").slice(0, 40);
@@ -55,10 +47,19 @@ function load_(p){
   const sh = syncSheet_();
   const row = findRow_(sh, 1, keyName_(name));
   if (!row) return { ok: true, found: false };
-  applyReset_(sh, row, keyName_(name));
+  const key = keyName_(name);
+  if (resetPending_(sh, row)){
+    /* only a real sign-in (fresh=1) sets the new PIN; a device still holding the old PIN is told to sign in again */
+    if (p.fresh !== "1") return { ok: false, err: "reset" };
+    const lock = LockService.getScriptLock(); lock.waitLock(20000);
+    try{ if (resetPending_(sh, row)){ sh.getRange(row, 3).setValue(hash_(key + "|" + pin)); sh.getRange(row, 7).setValue(""); CacheService.getScriptCache().remove("bad_" + key); } }
+    finally{ lock.releaseLock(); }
+    const r = sh.getRange(row, 1, 1, 6).getValues()[0];
+    return { ok: true, found: true, reset: true, name: r[1], code: r[3], n: Number(r[4]) || 0, ts: Number(r[5]) || 0 };
+  }
   if (tooMany_(name)) return { ok: false, err: "locked" };
   const r = sh.getRange(row, 1, 1, 6).getValues()[0];
-  if (r[2] !== hash_(keyName_(name) + "|" + pin)){ badPin_(name); return { ok: false, err: "pin" }; }
+  if (r[2] !== hash_(key + "|" + pin)){ badPin_(name); return { ok: false, err: "pin" }; }
   return { ok: true, found: true, name: r[1], code: r[3], n: Number(r[4]) || 0, ts: Number(r[5]) || 0 };
 }
 /* ---------- sync: save (creates the account on first save) ---------- */
@@ -70,7 +71,7 @@ function save_(p){
   const key = keyName_(name), ph = hash_(key + "|" + pin), ts = Date.now();
   const row = findRow_(sh, 1, key);
   if (row){
-    applyReset_(sh, row, key);
+    if (resetPending_(sh, row)) return { ok: false, err: "reset" };
     if (tooMany_(name)) return { ok: false, err: "locked" };
     if (sh.getRange(row, 3).getValue() !== ph){ badPin_(name); return { ok: false, err: "pin" }; }
     sh.getRange(row, 2, 1, 5).setValues([[name, ph, String(p.code), Number(p.n) || 0, ts]]);
