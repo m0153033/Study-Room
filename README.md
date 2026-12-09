@@ -15,7 +15,7 @@ Phones connect directly to the host's screen, so the host keeps their tab open w
 If someone can't connect on school or hospital Wi-Fi, switching to phone data usually fixes it.
 
 ## Sign in, sync, study log and question reports (Google Sheet)
-The first time someone opens the site on a device they get a sign-in screen (name + PIN; a new name creates an account; *Study on this device only* skips it and is remembered). The home page has Signed in as … / Sync now / Sign out, or a Sign in button.
+Signing in is required: every page (home, Study, Practice exam, Med Pass) sends a signed-out device to the sign-in screen first (`src/signin_guard.html`), then back. A new name creates an account. Only `index.html#admin` skips it. The home page has Signed in as … / Sync now / Sign out, or a Sign in button.
 
 `src/apps_script/Code.gs` runs as a Google Apps Script web app on Mindy's Google Sheet. Its address goes in `SYNC_URL` in `sync.js`.
 Sheet tabs: **Who's studying** (name, times studied, questions answered, last studied, studying now), **Question reports**, **Sync** (type a new PIN in someone's "new PIN" cell to reset it), Sessions and Rooms. It saves each person's progress under their name + PIN (PIN stored as a hash; 8 wrong PINs lock that name for 15 minutes), keeps the study log and open rooms for the admin page (`index.html#admin`, password set in Code.gs), and collects "Report a problem with this question" reports (Flags tab; type anything in "done?" to clear one). With `SYNC_URL` empty, all of this is hidden.

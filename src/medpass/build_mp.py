@@ -156,6 +156,8 @@ for name, txt in (("main", mp), ("learn", bs), ("sort", si)):
     for bad in ["46 meds tested", "medpass3", "medpass4", "babysteps4", "sortit4", "Week "]:
         if name == "main" and bad == "Week ": continue
         if bad in txt: raise SystemExit(f"leftover in {name}: {bad}")
+GUARD = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "signin_guard.html"), encoding="utf-8").read().strip()
+if GUARD not in mp: mp = mp.replace("<head>", "<head>" + GUARD, 1)   # sign-in required (see src/signin_guard.html)
 open(OUT, "w", encoding="utf-8").write(mp)
 open(OUT.replace(".html", "_bs.html"), "w", encoding="utf-8").write(bs)
 open(OUT.replace(".html", "_si.html"), "w", encoding="utf-8").write(si)

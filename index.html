@@ -794,7 +794,7 @@ function blueprintCard(){
 }
 /* ---------- sign in (name + PIN sync, sync.js) ----------
    First visit on a device: a sign-in screen, so switching devices pulls your progress before you start.
-   "Study on this device only" skips it (remembered); the home page always has Sign in / Sync now. */
+   Signing in is required to use the site (every page sends you here first); only the admin link (#admin) skips it. */
 const SIGN = { err: "", busy: false };
 const syncWhen = () => { const s = SYNC.state; return s.status === "saving" ? "Syncing…" : s.status === "saved" ? `Synced${s.at ? " " + new Date(s.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}` : s.status === "offline" ? "Offline, saved on this device" : s.status === "error" ? s.msg : ""; };
 function accountRow(){
@@ -810,13 +810,15 @@ function vSignin(){
     <label class="stack" style="gap:4px"><b>Name</b><input id="signName" type="text" autocomplete="username" maxlength="40" value="${esc(SIGN.name != null ? SIGN.name : S.nick || "")}"></label>
     <label class="stack" style="gap:4px"><b>PIN (4 or more numbers)</b><input id="signPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></label>
     ${SIGN.err ? `<p style="color:var(--bad)">${esc(SIGN.err)}</p>` : ""}
-    <div class="row"><button class="btn primary big" data-act="signGo" ${SIGN.busy ? "disabled" : ""}>${SIGN.busy ? "Signing in…" : "Sign in"}</button><button class="linkbtn" data-act="signSkip">Study on this device only</button></div>
+    <div class="row"><button class="btn primary big" data-act="signGo" ${SIGN.busy ? "disabled" : ""}>${SIGN.busy ? "Signing in…" : "Sign in"}</button></div>
     <p class="muted" style="font-size:13px">Pick a PIN you don't use for anything important. Forgot your PIN? Ask Mindy to reset it.</p></div>`;
 }
 async function signIn(){
   const n = $("#signName"), p = $("#signPin"); SIGN.name = n ? n.value : ""; SIGN.err = ""; SIGN.busy = true; render();
   try{ const msg = await SYNC.connect(SIGN.name, p ? p.value : "");
-    S.nick = SYNC.name; LS.set("nick", S.nick); SIGN.busy = false; SIGN.name = null; S.toast = msg; S.view = "home"; render(); }
+    S.nick = SYNC.name; LS.set("nick", S.nick); SIGN.busy = false; SIGN.name = null;
+    if (SIGN.next){ location.replace(SIGN.next); return; }   // came from another page: go back there
+    S.toast = msg; S.view = "home"; render(); }
   catch(err){ SIGN.busy = false; SIGN.err = err.message; render(); const f = $("#signPin"); f && f.focus(); }
 }
 /* countdown to the next exam that has a date (EXAMS[].date / FINAL_DATE in questions.js) */
@@ -1171,9 +1173,8 @@ document.addEventListener("click", e => {
   const act = b.dataset.act;
   if (act === "signOpen"){ SIGN.err = ""; S.view = "signin"; render(); return; }
   if (act === "signGo"){ signIn(); return; }
-  if (act === "signSkip"){ LS.set("signinSkip", 1); S.view = "home"; render(); return; }
   if (act === "syncNow"){ SYNC.pull(); return; }
-  if (act === "signOut"){ if (confirm("Sign out on this device? Your progress stays here and in the cloud; sign in again anytime.")){ SYNC.disconnect(); render(); } return; }
+  if (act === "signOut"){ if (confirm("Sign out on this device? Your progress stays saved in your account. You'll need to sign in again to use the site.")){ SYNC.disconnect(); S.view = "signin"; render(); } return; }
   if (act === "admin"){ S.view = "admin"; ADM.err = ""; render(); if (ADM.pw) admLoad(); clearInterval(ADM.timer); ADM.timer = setInterval(() => { if (S.view === "admin" && ADM.data) admLoad(); else if (S.view !== "admin") clearInterval(ADM.timer); }, 30000); return; }
   else if (act === "admGo"){ const f = $("#admPw"); ADM.pw = (f && f.value || "").trim(); if (!ADM.pw){ f && f.focus(); return; } admLoad(); return; }
   else if (act === "admRefresh"){ admLoad(); return; }
@@ -1251,7 +1252,8 @@ render();
 SYNC.onPull(() => { if (S.view === "home") render(); });
 SYNC.onStatus(() => { const n = $("#acctNote"); if (n){ n.textContent = syncWhen(); n.style.color = SYNC.state.status === "error" ? "var(--bad)" : ""; } });
 SYNC.pull();
-if (SYNC.available && !SYNC.on && !LS.get("signinSkip", 0) && S.view === "home" && location.hash !== "#admin"){ S.view = "signin"; render(); }
+{ const m = location.hash.match(/^#signin=(.+)$/); if (m){ const nx = decodeURIComponent(m[1]); if (/^(ready|exam|medpass|index)\.html(#.*)?$/.test(nx)) SIGN.next = nx; history.replaceState(null, "", location.pathname + location.search); } }
+if (SYNC.available && !SYNC.on && location.hash !== "#admin"){ S.view = "signin"; render(); }   // signing in is required
 if (location.hash === "#admin"){ const ab = document.createElement("button"); ab.dataset.act = "admin"; ab.hidden = true; document.body.appendChild(ab); setTimeout(() => { ab.click(); ab.remove(); }, 0); }
 
 </script>
