@@ -4,7 +4,7 @@
    Sync: your progress code (RP.pack) is saved under your name + PIN a few seconds after each answer, and loaded when
    any page opens. If both this device and the cloud changed, the one with more answers wins.
    Needs progress.js loaded first. With SYNC_URL empty, everything here quietly does nothing. */
-const SYNC_URL = "";
+const SYNC_URL = "https://script.google.com/macros/s/AKfycbwg0UYKeIeKEab721Bi87EVlYlILb6Ipdf3F8O-PIZsi2zF0iv8iZyN-jSL88DbFOPgzQ/exec";
 const SYNC = (() => {
   const K = "pn3sync", available = !!SYNC_URL;
   const rd = () => { try{ return JSON.parse(localStorage.getItem(K)) || null; }catch(e){ return null; } };
