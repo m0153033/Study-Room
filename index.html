@@ -43,6 +43,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 18px;font-weight:700;min-height:48px}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+a.btn.primary{color:var(--accent-ink)}
 .btn.primary:disabled{opacity:.45;cursor:not-allowed}
 .btn.ghost{background:transparent}
 .btn.big{font-size:19px;padding:16px 24px;min-height:58px}
@@ -141,6 +143,48 @@ table.adm th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;b
 table.adm td{border-bottom:1px solid var(--line);padding:9px 10px}
 table.adm .num, table.adm th:not(:first-child){text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:no-preference){.fill,.progress i{transition:width .5s ease}}
+/* readiness (shared with ready.html) */
+.hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
+@media (max-width:640px){.hero{grid-template-columns:1fr;justify-items:start}}
+.ring{position:relative;width:170px;height:170px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .pct{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .pct b{font-family:var(--f-display);font-weight:800;font-size:46px;line-height:1}
+.ring .pct span{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.stackbar{display:flex;height:16px;border-radius:6px;overflow:hidden;background:var(--sunk)}
+.stackbar i{display:block;height:100%}
+.counts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.counts div{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--surface)}
+.counts b{font-family:var(--f-display);font-size:24px;display:block}
+.counts span{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.conf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+@media (max-width:520px){.conf{grid-template-columns:1fr}}
+.conf .btn{min-height:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.2}
+.conf .btn small{font-weight:400;font-size:13px;color:var(--muted)}
+.conf .btn:disabled{opacity:.45;cursor:not-allowed}
+.conf .know{border-color:var(--ok)} .conf .think{border-color:var(--amber)} .conf .guess{border-color:var(--line)}
+.lect{display:grid;grid-template-columns:minmax(0,1fr) 120px 48px;gap:10px;align-items:center;font-size:15px;padding:4px 0}
+.lect .track{height:10px}
+details.ex{border-top:1px solid var(--line);padding:10px 0}
+details.ex summary{cursor:pointer;list-style:none}
+details.ex summary::-webkit-details-marker{display:none}
+.exrow{display:grid;grid-template-columns:70px minmax(0,1fr) 48px;gap:12px;align-items:center}
+.exrow .track{height:14px}
+.weak li{margin:4px 0}
+.qrwrap{background:#fff;padding:14px;border-radius:12px;width:min(100%,520px);line-height:0}.qrwrap svg{width:100%;height:auto;display:block;shape-rendering:crispEdges}
+textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-height:90px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
+.status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qlist{display:flex;flex-direction:column;gap:8px}
+.qrow{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.qrow>summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 14px;align-items:start}
+.qrow>summary::-webkit-details-marker{display:none}
+.qrow .mk{font-weight:800;font-size:18px;line-height:1.2}
+.qrow .mk.ok{color:var(--ok)} .qrow .mk.bad{color:var(--bad)}
+.qrow .body{padding:0 14px 14px 52px;display:flex;flex-direction:column;gap:10px}
+@media (max-width:520px){.qrow .body{padding-left:14px}}
+.lenrow{display:flex;gap:8px;flex-wrap:wrap}
+.lect .lname{min-width:0}
+.lect a,.lect button.linkbtn{font-size:13px}
 </style>
 
 <div class="wrap" id="app">
@@ -153,6 +197,7 @@ table.adm .num, table.adm th:not(:first-child){text-align:right;font-family:var(
 
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="questions.js"></script>
+<script src="progress.js"></script>
 <script>
 /* Question bank lives in questions.js. Older-style wrong-answer notes (WHY) still merge in if present. */
 if (typeof WHY === "object") BANK.forEach(q => { if (!q.w && WHY[q.id]) q.w = WHY[q.id]; });
@@ -626,7 +671,9 @@ function vote(v){
   render();
 }
 function markSeen(qid){ if (!qid || qid.startsWith("g~")) return; S.seen[qid] = (S.seen[qid] || 0) + 1; LS.set("seen", S.seen); }
-function recordHist(q, a, sess){ const ok = grade(q, a); if (S.hist[q.id] && S.hist[q.id].seen) return; S.hist[q.id] = { ok, t: q.t, c: q.c, seen: 1 }; TRACK.q(); }
+function recordHist(q, a, sess){ const ok = grade(q, a); if (S.hist[q.id] && S.hist[q.id].seen) return; S.hist[q.id] = { ok, t: q.t, c: q.c, seen: 1 }; TRACK.q();
+  /* group rooms have no "how sure" buttons: right counts like "Think so", a miss like a regular miss */
+  try{ if (q.type !== "num") RP.record(q, ok, "think"); }catch(e){} }
 /* ---------- study log (name, room, how many questions; never scores) ---------- */
 const TRACK = {
   sid: null, mode: null, room: "", n: 0, sent: -1, lastRoom: 0,
@@ -693,8 +740,20 @@ function roomNote(){
 function blueprintCard(){
   const rows = EXAMS.map(e => { const ts = e.topics, ready = ts.filter(t => READY.includes(t)), n = ready.reduce((a, t) => a + qCount(t), 0);
     const bp = ts.some(t => BLUEPRINT[t]) ? `<span class="mono muted" style="font-size:13px">${ts.reduce((a, t) => a + ((BLUEPRINT[t] || [0])[0]), 0)} on exam</span>` : "";
-    return `<div class="bar" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="lbl" style="white-space:normal;overflow:visible;text-overflow:clip;color:var(--ink)"><b>${esc(e.name)}</b>${e.date ? ` · ${esc(e.date)}` : ""}<br><span class="muted" style="font-size:13px">${ready.length ? ready.map(t => esc(TOPICS[t])).join(" · ") : ts.map(t => esc(TOPICS[t])).join(" · ")}</span></span>${bp}${n ? `<span class="pill ok">${n} ready</span>` : `<span class="pill">Coming soon</span>`}</div>`; }).join("");
+    return `<div class="bar" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="lbl" style="white-space:normal;overflow:visible;text-overflow:clip;color:var(--ink)"><b>${esc(e.name)}</b>${e.date ? ` · ${esc(e.date)}` : ""}<br><span class="muted" style="font-size:13px">${ready.length ? ready.map(t => esc(TOPICS[t])).join(" · ") : ts.map(t => esc(TOPICS[t])).join(" · ")}</span></span>${bp}${n ? (RP.ST.stats.n ? `<span class="pill accent">${RP.pct(RP.score(RP.keysOfExam(e.id)))}% ready</span>` : `<span class="pill ok">${n} questions</span>`) : `<span class="pill">Coming soon</span>`}</div>`; }).join("");
   return `<div class="card stack" style="gap:10px"><div class="eyebrow">What's in the room · ${READY.length} lectures loaded</div><div class="stack" style="gap:12px">${rows}</div><p class="muted" style="font-size:14px"><b>Final</b> mixes every loaded exam: one question per concept, so every topic gets covered once.</p></div>`;
+}
+/* your readiness, the same number as Study on my own (progress.js) */
+function progressCard(){
+  RP.fresh(); const st = RP.ST; if (!st.stats.n) return "";
+  const all = RP.ALL, c = RP.counts(all), p = RP.score(all);
+  const rows = EXAMS.map(e => { const ks = RP.keysOfExam(e.id); if (!ks.length) return ""; const d = RP.doneCount(ks), ep = RP.pct(RP.score(ks));
+    return `<a class="bar" href="ready.html" style="grid-template-columns:70px minmax(0,1fr) 48px;text-decoration:none;color:inherit"><span class="lbl" style="color:var(--ink)"><b>${esc(e.name)}</b></span><div class="track"><div class="fill" style="width:${ep}%;background:var(--accent)"></div></div><span class="mono" style="text-align:right">${ep}%</span></a>`; }).join("");
+  const dz = c.danger;
+  return `<div class="card stack" style="gap:12px"><div class="row" style="justify-content:space-between;align-items:flex-end"><div class="stack" style="gap:4px"><div class="eyebrow">Your readiness</div><h2 style="margin:0">${RP.pct(p)}% ready overall</h2></div>
+    <span class="muted" style="font-size:14px">${st.stats.n} questions answered · ${c.mast}/${all.length} concepts mastered${dz ? ` · <span style="color:var(--bad)">${dz} in the danger zone</span>` : ""}</span></div>
+    <div class="stack" style="gap:8px">${rows}</div>
+    <div class="row"><a class="btn primary" href="ready.html#go">Keep studying</a><a class="btn" href="ready.html">See the questions I've done</a></div></div>`;
 }
 function vHome(){
   const saved = LS.get("game", null);
@@ -704,11 +763,11 @@ function vHome(){
     <div class="stack" style="gap:8px"><h1>Study every PN III exam, together.</h1>
     <p class="muted" style="max-width:62ch">Pick Exam 1, 2, 3, 4 or 5, or the Final. Every concept from those lectures comes up at least once. Miss one and a fresh question on that topic comes up a few questions later. Nobody sees anyone else's answers or score; your results stay on your own device.</p></div>
     ${resume}
+    ${progressCard()}
     <div class="modes">
       <button class="mode" data-act="pick" data-role="host"><span class="tag">Group</span><h3>Host a group</h3><p class="muted">Open a room and get a one-word password. Friends open this site on any phone or laptop and type it in. No accounts or sign-ups.</p></button>
       <button class="mode" data-act="pick" data-role="player"><span class="tag">Group</span><h3>Join a group</h3><p class="muted">Type the host's password and you're in. You'll see each question and answer right here.</p></button>
-      <button class="mode" data-act="pick" data-role="solo"><span class="tag">Solo</span><h3>Play by yourself</h3><p class="muted">Same questions, follow-ups and review report, on one device.</p></button>
-      <a class="mode" href="ready.html" style="border-color:var(--accent)"><span class="tag">Final prep</span><h3>Final Readiness</h3><p class="muted">See what % of the Final you truly know. Rate how sure you are before each answer so lucky guesses don't count; mastered concepts drop out.</p></a>
+      <a class="mode" href="ready.html" style="border-color:var(--accent)"><span class="tag">Solo</span><h3>Study on my own</h3><p class="muted">Pick an exam or single lectures. Rate how sure you are before each answer, see what you missed, and watch your ready % climb. Mastered concepts drop out.</p></a>
       <a class="mode" href="medpass.html"><span class="tag">Medications</span><h3>Med Pass</h3><p class="muted">Learn, sort and test the meds from every exam. Pick Exam 1, 2, 3 or 4 (or all). Opens on its own page.</p></a>
     </div>
     ${READY.length ? "" : `<div class="banner">Questions are being added one lecture at a time. Check back soon.</div>`}
@@ -992,7 +1051,9 @@ function endView(c){
     }
   }
   const again = S.role !== "player" ? `<div class="row"><button class="btn primary big" data-act="again">New game</button>${S.role === "host" ? `<button class="btn danger" data-act="close">Close room</button>` : ""}</div>` : `<div class="row"><button class="btn big" data-act="toJoin">Join another game</button></div>`;
-  return `<div class="stack" style="gap:18px"><div class="stack" style="gap:6px"><div class="eyebrow">Round complete</div><h1>Here's what to review.</h1></div>${html}${notReached(tp)}${again}</div>`;
+  const mine = S.role === "player" || (S.G && S.G.hostPlays);
+  const rdy = mine ? `<div class="banner row" style="justify-content:space-between"><span>Your answers from this round count toward your readiness: <b>${RP.pct(RP.score(RP.ALL))}% ready</b> overall.</span><a class="linkbtn" href="ready.html">See my progress</a></div>` : "";
+  return `<div class="stack" style="gap:18px"><div class="stack" style="gap:6px"><div class="eyebrow">Round complete</div><h1>Here's what to review.</h1></div>${rdy}${html}${notReached(tp)}${again}</div>`;
 }
 
 

@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
-<title>Final Readiness · Study Room</title>
+<title>Study on my own · Study Room</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=IBM+Plex+Mono:wght@500&display=swap">
@@ -43,6 +43,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:12px 18px;font-weight:700;min-height:48px}
 .btn:hover{border-color:var(--accent)}
 .btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:var(--ink)}
+a.btn.primary{color:var(--accent-ink)}
 .btn.primary:disabled{opacity:.45;cursor:not-allowed}
 .btn.ghost{background:transparent}
 .btn.big{font-size:19px;padding:16px 24px;min-height:58px}
@@ -141,9 +143,7 @@ table.adm th{text-align:left;font-size:13px;color:var(--muted);font-weight:600;b
 table.adm td{border-bottom:1px solid var(--line);padding:9px 10px}
 table.adm .num, table.adm th:not(:first-child){text-align:right;font-family:var(--f-mono);font-variant-numeric:tabular-nums}
 @media (prefers-reduced-motion:no-preference){.fill,.progress i{transition:width .5s ease}}
-</style>
-<style>
-/* readiness page */
+/* readiness (shared with ready.html) */
 .hero{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center}
 @media (max-width:640px){.hero{grid-template-columns:1fr;justify-items:start}}
 .ring{position:relative;width:170px;height:170px;flex:none}
@@ -174,77 +174,42 @@ details.ex summary::-webkit-details-marker{display:none}
 .qrwrap{background:#fff;padding:14px;border-radius:12px;width:min(100%,520px);line-height:0}.qrwrap svg{width:100%;height:auto;display:block;shape-rendering:crispEdges}
 textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-height:90px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--sunk);color:var(--ink)}
 .status{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.qlist{display:flex;flex-direction:column;gap:8px}
+.qrow{border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.qrow>summary{cursor:pointer;list-style:none;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;padding:12px 14px;align-items:start}
+.qrow>summary::-webkit-details-marker{display:none}
+.qrow .mk{font-weight:800;font-size:18px;line-height:1.2}
+.qrow .mk.ok{color:var(--ok)} .qrow .mk.bad{color:var(--bad)}
+.qrow .body{padding:0 14px 14px 52px;display:flex;flex-direction:column;gap:10px}
+@media (max-width:520px){.qrow .body{padding-left:14px}}
+.lenrow{display:flex;gap:8px;flex-wrap:wrap}
+.lect .lname{min-width:0}
+.lect a,.lect button.linkbtn{font-size:13px}
 </style>
 <div class="wrap">
   <div class="topbar">
-    <div class="brand"><b>Study Room</b><span class="muted">· Final Readiness</span></div>
+    <div class="brand"><b>Study Room</b><span class="muted">· Study on my own</span></div>
     <div class="row" style="gap:6px"><span id="hdrPct" class="pill accent"></span><a class="linkbtn" href="index.html">Back to Study Room</a></div>
   </div>
   <section id="scr" aria-live="polite"></section>
 </div>
 <script src="questions.js"></script>
+<script src="progress.js"></script>
 <script>
-/* ============ FINAL READINESS ============
-   Unit of knowledge = one concept (lecture topic + concept), not one question.
-   You rate your confidence before you see the answer:
-     Right + "Know it"  -> up one level. Level 1 -> 2 (mastered) only if 8+ other answers came in between.
-     Right + "Think so" -> counts toward mastery: 3 right "Think so" answers (on different questions) = mastered.
-     Right + "Guessing" -> a lucky guess counts like a miss: down one level.
-     Wrong              -> back to level 0 and the "Think so" count resets. Wrong + "Know it" = danger zone.
-   Once mastered, a concept never comes back in the study queue.
-   Readiness = weighted average over every concept: mastered 100%, learning 50%, else 0. Key concepts count double. */
+/* ============ STUDY ON MY OWN (readiness) ============
+   The scoring and the question picker live in progress.js (RP), shared with the home screen and group rooms.
+   This page adds: what to study (exams or single lectures), session length, the session summary,
+   and a list of every question you've done in each lecture. */
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const letter = i => String.fromCharCode(65 + i);
-const isHi = (t, c) => !!(HI[t] && HI[t].includes(c));
-const GAP = 8, THINK = 3, KEY = "pn3ready_v1";
-const BYC = {};
-BANK.forEach(q => { if (q.type === "num") return; const k = q.t + "|" + q.c; (BYC[k] = BYC[k] || []).push(q); });
-const EXAM_OF = {}; EXAMS.forEach(e => e.topics.forEach(t => EXAM_OF[t] = e.id));
-const ALL = [];
-EXAMS.forEach(e => e.topics.forEach(t => Object.keys(CONCEPTS[t] || {}).forEach(c => { if (BYC[t + "|" + c]) ALL.push(t + "|" + c); })));
-const tOf = k => k.split("|")[0], cOf = k => k.split("|")[1];
-const W = k => isHi(tOf(k), cOf(k)) ? 2 : 1;
-const cname = k => (CONCEPTS[tOf(k)] || {})[cOf(k)] || cOf(k);
+const { ALL, tOf, cOf, cname, isHi, EXAM_OF, score, counts, cat, pct } = RP;
+const ST = () => RP.ST;
+const exName = id => (EXAMS.find(e => e.id === id) || {}).name || "";
+const LENS = [10, 25, 50, 0];
+/* V.S = the current session: { len, n, right, items:[{qid,k,ok,before,after,undone}], queue:[concept keys]|null, pool:[keys]|null, label } */
+const V = { view: "home", q: null, k: null, order: null, pick: null, res: null, msg: "", S: null, lect: null, filter: "all" };
 
-function blank(){ return { v: 1, step: 0, c: {}, seen: {}, recent: [], scope: EXAMS.map(e => e.id), stats: { n: 0 } }; }
-function load(){ try{ const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return Object.assign(blank(), s); }catch(e){} return blank(); }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(ST)); }catch(e){} }
-let ST = load();
-const V = { view: "home", q: null, k: null, order: null, pick: null, res: null, msg: "" };
-
-/* ---------- scoring ---------- */
-const val = x => !x || x.danger ? 0 : x.lv === 2 ? 1 : x.lv === 1 ? 0.5 : 0;
-function cat(x){ if (!x) return "new"; if (x.danger) return "danger"; return x.lv === 2 ? "mast" : x.lv === 1 ? "learn" : "miss"; }
-function score(keys){ let s = 0, w = 0; keys.forEach(k => { const ww = W(k); w += ww; s += ww * val(ST.c[k]); }); return w ? s / w : 0; }
-function counts(keys){ const o = { mast: 0, learn: 0, miss: 0, danger: 0, new: 0 }; keys.forEach(k => o[cat(ST.c[k])]++); return o; }
-const pct = x => Math.round(x * 100);
-const inScope = () => ALL.filter(k => ST.scope.includes(EXAM_OF[tOf(k)]));
-
-/* ---------- what to ask next ---------- */
-const rand = a => a[Math.floor(Math.random() * a.length)];
-const oldest = (a, f) => a.slice().sort((x, y) => f(ST.c[x]) - f(ST.c[y]))[0];
-function nextConcept(){
-  const pool = inScope(), step = ST.step, recent = new Set(ST.recent);
-  const by = f => pool.filter(k => !recent.has(k) && f(ST.c[k]));
-  const danger = by(x => x && x.danger && step - x.last >= 3);
-  if (danger.length) return oldest(danger, x => x.last);                          // fix confident mistakes first
-  const due = by(x => x && !x.danger && x.lv === 1 && step - x.at >= GAP);
-  if (due.length) return oldest(due, x => x.at);                                  // second confirmation
-  const missed = by(x => x && !x.danger && x.lv === 0 && step - x.last >= 4);
-  const unseen = by(x => !x);
-  if (missed.length && (!unseen.length || Math.random() < 0.5)) return oldest(missed, x => x.last);
-  if (unseen.length){ const hi = unseen.filter(k => W(k) === 2); return rand(hi.length && Math.random() < 0.6 ? hi : unseen); }
-  const rest = by(x => !(x && x.lv === 2 && !x.danger));
-  if (rest.length) return oldest(rest, x => x.last);
-  const left = pool.filter(k => !(ST.c[k] && ST.c[k].lv === 2 && !ST.c[k].danger));   // mastered concepts never come back
-  return left.length ? oldest(left, x => x ? x.last : 0) : null;
-}
-function questionFor(k){
-  const x = ST.c[k], qs = BYC[k].filter(q => !x || q.id !== x.lq || BYC[k].length === 1);
-  const min = Math.min(...qs.map(q => ST.seen[q.id] || 0));
-  return rand(qs.filter(q => (ST.seen[q.id] || 0) === min));
-}
 function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function grade(q, a){
   if (q.type === "mc") return a === q.a;
@@ -253,100 +218,115 @@ function grade(q, a){
   return s.length === k.length && s.every((v, i) => v === k[i]);
 }
 
-/* ---------- answering ---------- */
+/* ---------- sessions ---------- */
+function startSession(o){
+  o = o || {};
+  RP.fresh();
+  V.S = { len: o.queue ? 0 : ST().len, n: 0, right: 0, items: [], queue: o.queue ? o.queue.slice() : null, pool: o.pool || null, label: o.label || "" };
+  startQ();
+}
+function sessionPool(){ return V.S && V.S.pool ? V.S.pool : RP.inScope(); }
 function startQ(){
-  const pool = inScope(); if (!pool.length){ V.view = "home"; render(); return; }
-  V.k = nextConcept();
-  if (!V.k){ V.view = "home"; V.msg = "Everything in this selection is mastered. Pick another exam to keep studying."; render(); scrollTo(0, 0); return; }
-  V.msg = ""; V.q = questionFor(V.k); V.order = shuffle(V.q.o.map((_, i) => i));
+  RP.fresh();
+  const S = V.S; if (!S){ startSession(); return; }
+  if (S.len && S.n >= S.len){ endSession(); return; }
+  let k = null;
+  if (S.queue){ while (S.queue.length && !k){ const c = S.queue.shift(); if (!RP.isMast(ST().c[c])) k = c; } if (!k){ endSession(); return; } }
+  else {
+    if (!sessionPool().length){ V.view = "home"; V.msg = "Pick at least one exam or lecture."; render(); return; }
+    k = RP.nextConcept(sessionPool());
+  }
+  if (!k){ if (S.n){ endSession("Everything here is mastered."); return; } V.view = "home"; V.msg = "Everything in this selection is mastered. Pick another exam or lecture to keep studying."; V.S = null; render(); scrollTo(0, 0); return; }
+  V.msg = ""; V.k = k; V.q = RP.questionFor(k); V.order = shuffle(V.q.o.map((_, i) => i));
   V.pick = V.q.type === "sata" ? [] : null; V.res = null; V.view = "q"; render(); scrollTo(0, 0);
 }
 function submit(conf){
-  const q = V.q, k = V.k, ok = grade(q, V.pick);
-  const x = ST.c[k] || { lv: 0, at: -99, last: 0, n: 0, danger: false, lq: null, ts: 0 };
-  const before = cat(ST.c[k]), wasDanger = x.danger, prev = ST.c[k] ? Object.assign({}, ST.c[k]) : null;
-  ST.step++; x.n++; x.last = ST.step; x.lq = q.id; ST.seen[q.id] = (ST.seen[q.id] || 0) + 1; ST.stats.n++;
-  let note, tone;
-  if (ok && conf === "know"){
-    x.danger = false;
-    if (x.lv === 0){ x.lv = 1; x.at = ST.step; note = wasDanger ? "Fixed! Out of the danger zone. Get it right once more, later, to master it." : "Learning (1 of 2). It'll come back later on a different question; get that right too and it's mastered."; tone = "ok"; }
-    else if (x.lv === 1){ if (ST.step - x.at > GAP){ x.lv = 2; note = "Mastered. This concept now skips your study queue (with an occasional surprise re-check)."; tone = "ok"; } else { note = "Right, but too soon after the last time to count twice. It'll come back after a few other questions."; tone = "amber"; } }
-    else { note = "Re-check passed. Still mastered."; tone = "ok"; }
-  } else if (ok && conf === "think"){
-    x.ts = (x.ts || 0) + 1; tone = "amber";
-    if (x.lv === 2) note = "Right. Still mastered.";
-    else if (x.ts >= THINK){ x.lv = 2; x.danger = false; note = `Mastered: right ${THINK} times while fairly sure. This concept won't come back in your study queue.`; tone = "ok"; }
-    else { if (x.lv === 0 && !x.danger){ x.lv = 1; x.at = ST.step; } note = `Right while fairly sure (${x.ts} of ${THINK}). Get it right ${THINK - x.ts} more time${THINK - x.ts === 1 ? "" : "s"} on "I think so" (or once later on "I know it") to master it.`; }
-  } else if (ok){
-    x.lv = Math.max(0, x.lv - 1); x.ts = 0; if (x.lv === 1) x.at = ST.step;
-    note = "Lucky guess. A guess doesn't count as knowing it, so this concept stays in your queue."; tone = "amber";
-  } else {
-    x.lv = 0; x.ts = 0;
-    if (conf === "know"){ x.danger = true; note = "Danger zone: you were sure, but it's wrong. This is the most important kind of miss to fix. It'll come back first."; tone = "bad"; }
-    else { note = "Back to Not yet. A fresh question on this concept will come back in a few questions."; tone = "bad"; }
-  }
-  ST.c[k] = x;
-  ST.recent = [k].concat(ST.recent).slice(0, 4);
-  save();
-  V.res = { ok, conf, note, tone, before, after: cat(x), prev };
+  const q = V.q, ok = grade(q, V.pick);
+  const R = RP.record(q, ok, conf); V.res = R;
+  V.S.n++; if (ok) V.S.right++;
+  V.S.items.push({ qid: q.id, k: R.k, ok, before: R.before, after: R.after, undone: false });
   V.view = "rev"; render(); scrollTo(0, 0);
 }
-
-/* "I misread / misclicked": undo the penalty, give no credit. The concept goes back to where it was
-   and returns in a few questions on a different question, so you still have to show you know it. */
 function override(){
-  const R = V.res, k = V.k; if (!R || R.ok || R.undone) return;
-  const p = R.prev ? Object.assign({}, R.prev) : { lv: 0, at: -99, n: 0, danger: false };
-  p.last = ST.step; p.lq = V.q.id; p.n = (ST.c[k] || {}).n || p.n;
-  ST.c[k] = p; ST.stats.ov = (ST.stats.ov || 0) + 1; save();
-  R.undone = true; R.after = cat(p); R.tone = "amber";
+  const R = V.res; if (!R || R.ok || R.undone) return;
+  R.after = RP.undo(V.q, R); R.undone = true; R.tone = "amber";
   R.note = "Undone. No penalty, and no credit either. A different question on this concept will come back in a few questions so you can prove it.";
+  const it = V.S.items[V.S.items.length - 1]; if (it){ it.undone = true; it.after = R.after; }
   render();
 }
+function endSession(msg){ V.view = V.S && V.S.n ? "done" : "home"; V.msg = msg || ""; render(); scrollTo(0, 0); }
+function stopForNow(){ if (V.S && V.S.n) endSession(); else { V.S = null; V.view = "home"; render(); scrollTo(0, 0); } }
 
-/* ---------- views ---------- */
+/* ---------- small pieces ---------- */
 const CAT = { mast: ["Mastered", "var(--ok)"], learn: ["Learning", "var(--amber)"], danger: ["Danger zone", "var(--bad)"], miss: ["Not yet", "var(--muted)"], new: ["Not tried", "var(--line)"] };
-function ring(p){ const r = 70, C = 2 * Math.PI * r;
-  return `<div class="ring"><svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--sunk)" stroke-width="16"/>${p > 0.005 ? `<circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--accent)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C * p} ${C}"/>` : ""}</svg><div class="pct"><div><b>${pct(p)}%</b><span>ready for the Final</span></div></div></div>`; }
+function ring(p, label){ const r = 70, C = 2 * Math.PI * r;
+  return `<div class="ring"><svg viewBox="0 0 170 170"><circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--sunk)" stroke-width="16"/>${p > 0.005 ? `<circle cx="85" cy="85" r="${r}" fill="none" stroke="var(--accent)" stroke-width="16" stroke-linecap="round" stroke-dasharray="${C * p} ${C}"/>` : ""}</svg><div class="pct"><div><b>${pct(p)}%</b><span>${esc(label || "ready overall")}</span></div></div></div>`; }
 function stackbar(keys){ const c = counts(keys), n = keys.length || 1;
   return `<div class="stackbar" role="img" aria-label="${["mast","learn","danger","miss"].map(x => c[x] + " " + CAT[x][0]).join(", ")}">${["mast","learn","danger","miss"].map(x => `<i style="width:${100 * c[x] / n}%;background:${CAT[x][1]}"></i>`).join("")}</div>`; }
 function countTiles(keys){ const c = counts(keys);
   return `<div class="counts">${["mast","learn","danger","miss","new"].map(x => `<div><b>${c[x]}</b><span><i class="dot" style="background:${CAT[x][1]}"></i>${CAT[x][0]}</span></div>`).join("")}</div>`; }
 function examBlock(e){
-  const keys = ALL.filter(k => EXAM_OF[tOf(k)] === e.id); if (!keys.length) return "";
-  const p = score(keys);
-  const lects = e.topics.filter(t => keys.some(k => tOf(k) === t)).map(t => { const tk = keys.filter(k => tOf(k) === t), tp = score(tk);
-    const weak = tk.filter(k => cat(ST.c[k]) === "danger");
-    return `<div class="lect"><span>${esc(TOPICS[t])}${weak.length ? ` <span class="pill bad">${weak.length} danger</span>` : ""}</span><div class="track"><div class="fill" style="width:${pct(tp)}%;background:var(--accent)"></div></div><span class="mono" style="text-align:right">${pct(tp)}%</span></div>`; }).join("");
-  return `<details class="ex"><summary><div class="exrow"><b>${esc(e.name)}</b>${stackbar(keys)}<span class="mono" style="text-align:right">${pct(p)}%</span></div></summary><div class="stack" style="gap:2px;margin-top:10px">${lects}</div></details>`;
+  const keys = RP.keysOfExam(e.id); if (!keys.length) return "";
+  const p = score(keys), d = RP.doneCount(keys);
+  const lects = e.topics.filter(t => keys.some(k => tOf(k) === t)).map(t => { const tk = RP.keysOfTopic(t), tp = score(tk), dn = RP.doneCount(tk);
+    const weak = tk.filter(k => cat(ST().c[k]) === "danger");
+    return `<div class="lect"><span class="lname">${esc(TOPICS[t])}${weak.length ? ` <span class="pill bad">${weak.length} danger</span>` : ""}<br>${dn.n ? `<button class="linkbtn" data-act="lect" data-t="${t}">${dn.n} question${dn.n === 1 ? "" : "s"} done · ${dn.ok} right · see them</button>` : `<span class="muted" style="font-size:13px">No questions yet</span>`}</span><div class="track"><div class="fill" style="width:${pct(tp)}%;background:var(--accent)"></div></div><span class="mono" style="text-align:right">${pct(tp)}%</span></div>`; }).join("");
+  return `<details class="ex" ${V.openEx === e.id ? "open" : ""} data-ex="${e.id}"><summary><div class="exrow"><b>${esc(e.name)}</b>${stackbar(keys)}<span class="mono" style="text-align:right">${pct(p)}%</span></div><div class="muted" style="font-size:13px;margin-top:4px">${d.n} question${d.n === 1 ? "" : "s"} done · ${counts(keys).mast}/${keys.length} concepts mastered</div></summary><div class="stack" style="gap:6px;margin-top:10px">${lects}</div></details>`;
+}
+function optsStatic(q){
+  const keys = q.type === "mc" ? [q.a] : q.a;
+  return `<div class="opts">${q.o.map((o, i) => `<button class="opt${q.type === "sata" ? " sata" : ""}${keys.includes(i) ? " right" : ""}" disabled><span class="k">${letter(i)}</span><span class="tx">${esc(o)}</span></button>`).join("")}</div>`;
+}
+function whyStatic(q){
+  if (!q.w || !q.w.length) return "";
+  const keys = q.type === "mc" ? [q.a] : q.a, wrong = q.o.map((_, i) => i).filter(i => !keys.includes(i));
+  const items = wrong.map((i, n) => q.w[n] ? `<li><b>${letter(i)}.</b> <span class="opt-t">${esc(q.o[i])}</span> — ${esc(q.w[n])}</li>` : "").filter(Boolean).join("");
+  return items ? `<div class="why"><h4>${q.type === "sata" ? "Why the others don't belong" : "Why the other choices are wrong"}</h4><ul>${items}</ul></div>` : "";
+}
+/* one answered question, closed by default: tap to see the answer and rationale */
+function qRow(q, ok, sub){
+  return `<details class="qrow"><summary><span class="mk ${ok ? "ok" : "bad"}" aria-label="${ok ? "Right" : "Missed"}">${ok ? "✓" : "✗"}</span><span><span>${esc(q.q)}</span>${sub ? `<br><span class="muted" style="font-size:13px">${sub}</span>` : ""}</span></summary>
+    <div class="body">${optsStatic(q)}<div class="rationale">${esc(q.r)}</div>${whyStatic(q)}</div></details>`;
+}
+
+/* ---------- views ---------- */
+function scopeCard(){
+  const sc = ST().scopeT, exs = EXAMS.filter(e => ALL.some(k => EXAM_OF[tOf(k)] === e.id));
+  const chips = exs.map(e => { const ts = RP.TOPICS_IN.filter(t => EXAM_OF[t] === e.id), on = ts.filter(t => sc.includes(t)).length;
+    return `<button class="chip" data-act="scope" data-ex="${e.id}" aria-pressed="${on === ts.length}">${esc(e.name)}${on && on < ts.length ? ` · ${on}/${ts.length}` : ""}</button>`; }).join("");
+  const lects = exs.map(e => `<div class="stack" style="gap:6px"><b style="font-size:14px">${esc(e.name)}</b><div class="chips">${RP.TOPICS_IN.filter(t => EXAM_OF[t] === e.id).map(t => `<button class="chip" data-act="scopeT" data-t="${t}" aria-pressed="${sc.includes(t)}">${esc(TOPICS[t])}</button>`).join("")}</div></div>`).join("");
+  const lens = LENS.map(n => `<button class="chip" data-act="len" data-n="${n}" aria-pressed="${ST().len === n}">${n ? n + " questions" : "No limit"}</button>`).join("");
+  const p = RP.inScope();
+  return `<div class="card stack" style="gap:14px">
+    <div class="eyebrow">Study from</div>${V.msg ? `<p class="banner">${esc(V.msg)}</p>` : ""}
+    <div class="chips">${chips}</div>
+    <details ${V.openLects ? "open" : ""} id="lectPick"><summary class="muted" style="cursor:pointer">Pick single lectures instead</summary><div class="stack" style="gap:12px;margin-top:10px">${lects}</div></details>
+    <div class="stack" style="gap:6px"><b style="font-size:14px">Session length</b><div class="lenrow">${lens}</div></div>
+    <div class="row"><button class="btn primary big" data-act="go" ${p.length ? "" : "disabled"}>${ST().stats.n ? "Keep studying" : "Start"}</button>
+    <span class="muted" style="font-size:15px">${p.length ? `${pct(score(p))}% ready in this selection · ${counts(p).mast}/${p.length} concepts mastered` : "Pick at least one exam or lecture."}</span></div>
+  </div>`;
 }
 function vHome(){
-  const all = ALL, p = score(all), c = counts(all), started = ST.stats.n > 0;
-  const danger = all.filter(k => cat(ST.c[k]) === "danger"), tried = all.filter(k => ST.c[k]);
-  const chips = EXAMS.filter(e => ALL.some(k => EXAM_OF[tOf(k)] === e.id)).map(e => `<button class="chip" data-act="scope" data-ex="${e.id}" aria-pressed="${ST.scope.includes(e.id)}">${esc(e.name)}</button>`).join("");
-  const scopeP = inScope();
+  const all = ALL, p = score(all), c = counts(all), started = ST().stats.n > 0;
+  const danger = all.filter(k => cat(ST().c[k]) === "danger"), tried = all.filter(k => ST().c[k]);
   return `<div class="stack" style="gap:18px">
   <div class="card hero">${ring(p)}<div class="stack" style="gap:10px">
-    <h1 style="font-size:clamp(26px,4vw,38px)">${started ? (p >= 0.85 ? "You're in great shape." : p >= 0.6 ? "Getting there. Keep going." : "Let's build this number up.") : "How ready are you for the Final?"}</h1>
-    <p class="muted" style="max-width:60ch">${started ? `You've truly mastered <b>${c.mast}</b> of ${all.length} concepts${c.learn ? ` and are partway on ${c.learn} more` : ""}. ${c.new ? `${c.new} concepts haven't come up yet, and they count as 0% until they do.` : ""}` : `Answer questions and rate how sure you are <b>before</b> you see the answer. Only answers you're sure of and get right count, so lucky guesses can't inflate the number. Concepts you've mastered drop out of the queue.`}</p>
+    <h1 style="font-size:clamp(26px,4vw,38px)">${started ? (p >= 0.85 ? "You're in great shape." : p >= 0.6 ? "Getting there. Keep going." : "Let's build this number up.") : "How ready are you?"}</h1>
+    <p class="muted" style="max-width:60ch">${started ? `You've answered <b>${ST().stats.n}</b> questions and truly mastered <b>${c.mast}</b> of ${all.length} concepts${c.learn ? `, and you're partway on ${c.learn} more` : ""}. ${c.new ? `${c.new} concepts haven't come up yet, and they count as 0% until they do.` : ""}` : `Answer questions and rate how sure you are <b>before</b> you see the answer. Only answers you're sure of and get right count, so lucky guesses can't inflate the number. Mastered concepts drop out of the queue. Answers you give in group rooms count here too.`}</p>
     ${stackbar(all)}
     ${tried.length >= 5 ? `<p style="font-size:15px">Of the ${tried.length} concepts you've tried so far, you know <b>${pct(score(tried))}%</b>. That's roughly where you'd land if the rest go the same way.</p>` : ""}
   </div></div>
-  <div class="card stack" style="gap:14px">
-    <div class="eyebrow">Study from</div>${V.msg ? `<p class="banner">${esc(V.msg)}</p>` : ""}
-    <div class="chips">${chips}</div>
-    <div class="row"><button class="btn primary big" data-act="go" ${scopeP.length ? "" : "disabled"}>${started ? "Keep studying" : "Start"}</button>
-    <span class="muted" style="font-size:15px">${scopeP.length ? `${pct(score(scopeP))}% ready in this selection · ${counts(scopeP).mast}/${scopeP.length} concepts mastered` : "Pick at least one exam."}</span></div>
-  </div>
+  ${scopeCard()}
+  ${danger.length ? `<div class="card stack" style="gap:8px"><div class="eyebrow" style="color:var(--bad)">Danger zone: sure but wrong</div><ul class="weak" style="margin:0;padding-left:20px">${danger.slice(0, 12).map(k => `<li>${esc(cname(k))} <span class="muted" style="font-size:14px">· ${esc(TOPICS[tOf(k)])}</span></li>`).join("")}${danger.length > 12 ? `<li class="muted">…and ${danger.length - 12} more</li>` : ""}</ul><div class="row"><button class="btn" data-act="fixDanger">Work on these now</button><span class="muted" style="font-size:14px">They also come up first in any session.</span></div></div>` : ""}
   ${countTiles(all)}
-  ${danger.length ? `<div class="card stack" style="gap:8px"><div class="eyebrow" style="color:var(--bad)">Danger zone: sure but wrong</div><ul class="weak" style="margin:0;padding-left:20px">${danger.slice(0, 12).map(k => `<li>${esc(cname(k))} <span class="muted" style="font-size:14px">· ${esc(TOPICS[tOf(k)])}</span></li>`).join("")}${danger.length > 12 ? `<li class="muted">…and ${danger.length - 12} more</li>` : ""}</ul><p class="muted" style="font-size:14px">These come up first when you study.</p></div>` : ""}
-  <div class="card stack" style="gap:4px"><div class="eyebrow">By exam · tap one to see each lecture</div>${EXAMS.map(examBlock).join("")}</div>
+  <div class="card stack" style="gap:4px"><div class="eyebrow">By exam · tap one to see each lecture and the questions you've done</div>${EXAMS.map(examBlock).join("")}</div>
   <details class="card"><summary style="cursor:pointer;font-weight:700">How the percentage works</summary><div class="stack" style="gap:8px;margin-top:10px;max-width:70ch">
-    <p>Every concept from Exams 1 to 5 (${all.length} total) is worth points. <b>Key concepts count double.</b></p>
-    <p><b>Mastered = 100%.</b> Either right while sure ("Know it") twice, on two different questions, with at least ${GAP} other questions in between, or right ${THINK} times while fairly sure ("Think so"), each time on a different question.</p>
+    <p>Every concept from every exam (${all.length} total) is worth points. <b>Key concepts count double.</b></p>
+    <p><b>Mastered = 100%.</b> Either right while sure ("Know it") twice, on two different questions, with at least ${RP.GAP} other questions in between, or right ${RP.THINK} times while fairly sure ("Think so"), each time on a different question.</p>
     <p><b>Learning = 50%.</b> Right once on "Know it" or "Think so", on the way to mastered.</p>
     <p><b>Not yet, Danger zone or Not tried = 0%.</b></p>
     <p>Right but "Guessing" counts like a miss. Wrong sends it back to 0 and restarts the "Think so" count. Wrong while sure puts it in the <b>danger zone</b> so it comes back first.</p>
+    <p><b>Group rooms count too.</b> There's no "how sure" button in a group, so a right answer there counts like "Think so" and a miss counts like a regular miss.</p>
     <p>Misread or misclicked? Tap <b>I knew this</b> after a wrong answer. It undoes the penalty but gives no credit, and the concept comes back soon on a different question.</p>
     <p>Once a concept is mastered, it's done. It won't come back in your study queue.</p>
   </div></details>
@@ -381,9 +361,15 @@ function whyHTML(q){
   const items = V.order.map((o, pos) => why[o] ? `<li><b>${letter(pos)}.</b> <span class="opt-t">${esc(q.o[o])}</span> — ${esc(why[o])}</li>` : "").filter(Boolean).join("");
   return items ? `<div class="why"><h4>${q.type === "sata" ? "Why the others don't belong" : "Why the other choices are wrong"}</h4><ul>${items}</ul></div>` : "";
 }
+function sessTag(){
+  const S = V.S; if (!S) return "";
+  const n = V.view === "q" ? S.n + 1 : S.n;
+  const of = S.queue ? S.n + S.queue.length + (V.view === "q" ? 1 : 0) : S.len;
+  return `<span class="muted mono" style="font-size:13px">${S.label ? esc(S.label) + " · " : ""}Question ${n}${of ? ` of ${of}` : ""}</span>`;
+}
 function qHead(){
-  const k = V.k, x = ST.c[k], c = cat(x);
-  return `<div class="qhead"><div class="status"><span class="eyebrow">${esc(EXAMS.find(e => e.id === EXAM_OF[tOf(k)]).name)} · ${esc(TOPICS[tOf(k)])}</span>${isHi(tOf(k), cOf(k)) ? `<span class="pill accent">Key concept</span>` : ""}</div>
+  const k = V.k, x = ST().c[k], c = cat(x);
+  return `<div class="qhead"><div class="status"><span class="eyebrow">${esc(exName(EXAM_OF[tOf(k)]))} · ${esc(TOPICS[tOf(k)])}</span>${isHi(tOf(k), cOf(k)) ? `<span class="pill accent">Key concept</span>` : ""}</div>
   <span class="pill" style="color:${CAT[c][1] === "var(--line)" ? "var(--muted)" : CAT[c][1]}">${CAT[c][0]}</span></div>`;
 }
 function vQ(){
@@ -398,10 +384,10 @@ function vQ(){
       <button class="btn guess" data-act="conf" data-c="guess" ${has ? "" : "disabled"}>Guessing<small>Narrowed it down at best</small></button>
     </div></div>
   </div>
-  <div class="row" style="justify-content:space-between"><button class="linkbtn" data-act="home">Done for now · see my progress</button><span class="muted mono" style="font-size:13px">${ST.stats.n} answered</span></div>`;
+  <div class="row" style="justify-content:space-between"><button class="linkbtn" data-act="stop">Done for now</button>${sessTag()}</div>`;
 }
 function vRev(){
-  const q = V.q, R = V.res;
+  const q = V.q, R = V.res, last = (V.S.len && V.S.n >= V.S.len) || (V.S.queue && !V.S.queue.some(k => !RP.isMast(ST().c[k])));
   const confT = { know: "I know it", think: "I think so", guess: "Guessing" }[R.conf];
   const moved = R.before !== R.after ? `<span class="pill">${CAT[R.before][0]}</span> → <span class="pill ${R.tone}">${CAT[R.after][0]}</span>` : `<span class="pill ${R.tone}">${CAT[R.after][0]}</span>`;
   return `<div class="card stack" style="gap:16px">${qHead()}
@@ -411,113 +397,177 @@ function vRev(){
     ${optHTML(q, true)}
     <div class="rationale">${esc(q.r)}</div>
     ${whyHTML(q)}
-    <div class="row"><button class="btn primary big" data-act="next" id="nextBtn">Next question</button>${!R.ok && !R.undone ? `<button class="btn" data-act="ov">I knew this, I misread or misclicked</button>` : ""}<button class="btn ghost" data-act="home">Done for now</button></div>
+    <div class="row"><button class="btn primary big" data-act="next" id="nextBtn">${last ? "See how this session went" : "Next question"}</button>${!R.ok && !R.undone ? `<button class="btn" data-act="ov">I knew this, I misread or misclicked</button>` : ""}<button class="btn ghost" data-act="stop">Done for now</button></div>
+  </div>
+  <div class="row" style="justify-content:flex-end">${sessTag()}</div>`;
+}
+function vDone(){
+  const S = V.S, its = S.items;
+  const missed = its.filter(i => !i.ok && !i.undone), mk = [...new Set(missed.map(i => i.k))];
+  const newly = a => [...new Set(its.filter(i => i.after === a && i.before !== a).map(i => i.k))].filter(k => cat(ST().c[k]) === a);
+  const mast = newly("mast"), dz = newly("danger");
+  const list = ks => `<ul class="weak" style="margin:0;padding-left:20px">${ks.map(k => `<li>${esc(cname(k))} <span class="muted" style="font-size:14px">· ${esc(TOPICS[tOf(k)])}</span></li>`).join("")}</ul>`;
+  const right = its.filter(i => i.ok || i.undone).length;
+  return `<div class="stack" style="gap:18px">
+    <div class="card hero">${ring(score(ALL))}<div class="stack" style="gap:8px"><div class="eyebrow">Session done${S.label ? " · " + esc(S.label) : ""}</div>
+      <h1 style="font-size:clamp(26px,4vw,38px)">${right} of ${its.length} right</h1>${V.msg ? `<p class="banner">${esc(V.msg)}</p>` : ""}
+      <p class="muted">${mast.length ? `You mastered <b>${mast.length}</b> concept${mast.length === 1 ? "" : "s"} this session. ` : ""}${mk.length ? `${mk.length} concept${mk.length === 1 ? "" : "s"} to work on.` : "No misses. Nice work."}</p></div></div>
+    <div class="row">${mk.length ? `<button class="btn primary big" data-act="retry">Practice what I missed</button>` : ""}<button class="btn ${mk.length ? "" : "primary"} big" data-act="again">Keep going</button><button class="btn ghost" data-act="home">See my progress</button></div>
+    ${mk.length ? `<p class="muted" style="font-size:14px;margin-top:-8px">Practice what I missed asks each missed concept again on a different question.</p>` : ""}
+    ${dz.length ? `<div class="card stack" style="gap:8px"><div class="eyebrow" style="color:var(--bad)">New in the danger zone: sure but wrong</div>${list(dz)}</div>` : ""}
+    ${mast.length ? `<div class="card stack" style="gap:8px"><div class="eyebrow" style="color:var(--ok)">Mastered this session</div>${list(mast)}</div>` : ""}
+    <div class="card stack" style="gap:10px"><div class="eyebrow">The questions you did · tap one to see the answer</div><div class="qlist">${its.map(i => { const q = BANK[RP.QIX[i.qid]]; return q ? qRow(q, i.ok || i.undone, esc(TOPICS[q.t]) + (i.undone ? " · misread, undone" : "")) : ""; }).join("")}</div></div>
+  </div>`;
+}
+function vLect(){
+  const t = V.lect, done = RP.doneIn(t), miss = done.filter(d => !d.h[0]), shown = V.filter === "miss" ? miss : done, tk = RP.keysOfTopic(t);
+  const mk = [...new Set(miss.map(d => RP.keyOf(d.q)))];
+  return `<div class="stack" style="gap:18px">
+    <div class="row"><button class="linkbtn" data-act="home">← Back to my progress</button></div>
+    <div class="card stack" style="gap:12px"><div class="eyebrow">${esc(exName(EXAM_OF[t]))} · ${pct(score(tk))}% ready · ${counts(tk).mast}/${tk.length} concepts mastered</div><h1 style="font-size:clamp(24px,3.4vw,34px)">${esc(TOPICS[t])}</h1>
+      <p class="muted">${done.length} question${done.length === 1 ? "" : "s"} done, ${done.length - miss.length} right the last time you saw ${done.length === 1 ? "it" : "them"}.</p>
+      <div class="row"><button class="btn primary" data-act="studyLect" data-t="${t}">Study this lecture</button>${mk.length ? `<button class="btn" data-act="retryLect" data-t="${t}">Practice my misses here (${mk.length})</button>` : ""}</div></div>
+    ${done.length ? `<div class="chips"><button class="chip" data-act="filt" data-f="all" aria-pressed="${V.filter !== "miss"}">All (${done.length})</button><button class="chip" data-act="filt" data-f="miss" aria-pressed="${V.filter === "miss"}">Missed last time (${miss.length})</button></div>
+    <div class="qlist">${shown.map(d => qRow(d.q, d.h[0], `${esc(cname(RP.keyOf(d.q)))} · right ${d.h[1]} · missed ${d.h[2]}`)).join("") || `<p class="muted">Nothing here.</p>`}</div>` : `<p class="muted">You haven't answered any questions from this lecture yet.</p>`}
   </div>`;
 }
 function render(){
   const el = $("#scr");
-  el.innerHTML = V.view === "q" ? vQ() : V.view === "rev" ? vRev() : vHome();
+  el.innerHTML = V.view === "q" ? vQ() : V.view === "rev" ? vRev() : V.view === "done" ? vDone() : V.view === "lect" ? vLect() : vHome();
   $("#hdrPct").textContent = `${pct(score(ALL))}% ready`;
   if (V.view === "rev"){ const b = $("#nextBtn"); if (b) b.focus({ preventScroll: true }); }
 }
 
 /* ---------- move progress (short code: QR / link / paste) ----------
    PN3R2.<z|t><base64url>: concepts listed by position in ALL, numbers in base 36, then deflate when the browser can.
-   Times older than 32 answers ago are rounded to 16 so the code stays small. A fingerprint of ALL guards against two devices holding different question-bank versions. */
-const ALLSIG = (() => { let h = 0; const t = ALL.join("~"); for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return (h % 1679616).toString(36); })();
+   After a "|", the per-question history: question position in BANK, last result, times right, times missed, how long ago.
+   Times older than 32 answers ago are rounded to 16 so the code stays small. Fingerprints of ALL and BANK guard against
+   two devices holding different question-bank versions (the question list is skipped, not refused, if only BANK differs). */
+const sig = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return (h % 1679616).toString(36); };
+const ALLSIG = sig(ALL.join("~")), BANKSIG = sig(BANK.map(q => q.id).join("~"));
 const b64u = { enc(u8){ let s = ""; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); },
   dec(t){ t = t.replace(/-/g, "+").replace(/_/g, "/"); const s = atob(t + "===".slice((t.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); } };
 async function pipe(u8, Stream){ return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer()); }
-async function packCode(){
+async function packCode(withQ){
+  RP.fresh(); const s = ST();
   const b = n => Math.max(0, Math.round(n || 0)).toString(36);
   const ago = n => { n = Math.max(0, Math.round(n || 0)); return b(n < 32 ? n : Math.round(n / 16) * 16); };  // exact when recent; older only orders the queue
-  const out = [ALLSIG, b(ST.step), b(ST.stats.n)]; let prev = -1;
-  ALL.forEach((k, i) => { const x = ST.c[k]; if (!x) return;
+  const out = [ALLSIG, b(s.step), b(s.stats.n)]; let prev = -1;
+  ALL.forEach((k, i) => { const x = s.c[k]; if (!x) return;
     const last = x.last || 0;
-    out.push([b(i - prev), x.lv + (x.danger ? 3 : 0), ago(ST.step - last), x.lv === 1 ? ago(ST.step - x.at) : "", b(x.n)].concat(x.ts && x.lv < 2 ? [b(x.ts)] : []).join("."));
+    out.push([b(i - prev), x.lv + (x.danger ? 3 : 0), ago(s.step - last), x.lv === 1 ? ago(s.step - x.at) : "", b(x.n)].concat(x.ts && x.lv < 2 ? [b(x.ts)] : []).join("."));
     prev = i; });
-  const raw = new TextEncoder().encode(out.join(","));
+  let txt = out.join(",");
+  if (withQ !== false){
+    const qs = Object.keys(s.qh).map(id => [RP.QIX[id], s.qh[id]]).filter(a => a[0] != null).sort((a, c) => a[0] - c[0]);
+    let p = -1;
+    txt += "|" + [BANKSIG].concat(qs.map(([i, h]) => { const e = [b(i - p), h[0], b(h[1]), h[2] ? b(h[2]) : "", ago(s.step - h[3])].join("."); p = i; return e; })).join(",");
+  }
+  const raw = new TextEncoder().encode(txt);
   if (typeof CompressionStream === "function"){ try{ return "PN3R2.z" + b64u.enc(await pipe(raw, CompressionStream)); }catch(e){} }
   return "PN3R2.t" + b64u.enc(raw);
 }
 async function unpackCode(code){
   const m = String(code).trim().match(/PN3R2\.([zt])([A-Za-z0-9_-]+)/); if (!m) throw new Error("bad");
   let raw = b64u.dec(m[2]); if (m[1] === "z") raw = await pipe(raw, DecompressionStream);
-  const parts = new TextDecoder().decode(raw).split(","), p = n => parseInt(n || "0", 36);
+  const [cpart, qpart] = new TextDecoder().decode(raw).split("|");
+  const parts = cpart.split(","), p = n => parseInt(n || "0", 36);
   if (parts[0] !== ALLSIG) throw new Error("version");
-  const ns = blank(); ns.step = p(parts[1]); ns.stats.n = p(parts[2]); ns.scope = ST.scope; let i = -1;
+  const ns = RP.blank(); ns.step = p(parts[1]); ns.stats.n = p(parts[2]); ns.scope = ST().scope; ns.scopeT = ST().scopeT; ns.len = ST().len; let i = -1;
   parts.slice(3).forEach(e => { const a = e.split("."); i += p(a[0]); const k = ALL[i]; if (!k) throw new Error("bad");
     const lv = +a[1] % 3, last = ns.step - p(a[2]);
     ns.c[k] = { lv, at: lv === 1 ? Math.min(last, ns.step - p(a[3])) : -99, last, n: p(a[4]), danger: +a[1] >= 3, lq: null, ts: p(a[5]) }; });
+  if (qpart){ const qp = qpart.split(","); if (qp[0] === BANKSIG){ let j = -1;
+    qp.slice(1).forEach(e => { const a = e.split("."); j += p(a[0]); const q = BANK[j]; if (!q) return;
+      const h = [+a[1], p(a[2]), p(a[3]), ns.step - p(a[4])]; ns.qh[q.id] = h; ns.seen[q.id] = Math.max(1, h[1] + h[2]); }); } }
   return ns;
 }
 const moveURL = code => location.href.split("#")[0] + "#move=" + code.slice(6);
 function codeFromText(t){ t = String(t).trim(); const h = t.match(/#move=([zt][A-Za-z0-9_-]+)/); return h ? "PN3R2." + h[1] : t; }
 async function readCode(t){ const c = codeFromText(t); return /PN3R2\./.test(c) ? unpackCode(c) : importCode(c); }
 function askReplace(ns){
-  return confirm(`Load progress from your other device?\n\nIt has ${ns.stats.n} answers. This device has ${ST.stats.n}.\nThis replaces the progress on this device.`);
+  return confirm(`Load progress from your other device?\n\nIt has ${ns.stats.n} answers. This device has ${ST().stats.n}.\nThis replaces the progress on this device.`);
 }
 function codeErr(err){ return err && err.message === "version" ? "Your two devices have different versions of the questions. Refresh the page on both, then try again." : "That code didn't work. Make sure you copied all of it, then try again."; }
 function loadQRLib(){ return window.qrcode ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement("script"); s.src = "qrcode.js"; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+function makeQR(url){ try{ const q = qrcode(0, "L"); q.addData(url); q.make(); return q; }catch(e){ return null; } }
 async function showQR(){
   const n = $("#moveNote"), box = $("#qrBox"); n.style.color = ""; n.textContent = "Making your QR code…";
-  try{ const url = moveURL(await packCode()); await loadQRLib();
-    let q = null; for (const ec of ["L"]){ try{ q = qrcode(0, ec); q.addData(url); q.make(); break; }catch(e){ q = null; } }
+  try{ await loadQRLib();
+    let q = makeQR(moveURL(await packCode())), short = false;
+    if (!q){ q = makeQR(moveURL(await packCode(false))); short = !!q; }   // too big: carry the readiness only, not the question list
     if (!q){ n.textContent = "You have too much progress for one QR code. Use Send me the link instead."; return; }
     box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 4, scalable: true }); box.hidden = false;
-    n.textContent = "Point your other device's camera at this, then tap the link that pops up.";
+    n.textContent = "Point your other device's camera at this, then tap the link that pops up." + (short ? " This QR code carries your readiness but not your list of questions done. Use Send me the link to bring the list too." : "");
   }catch(e){ n.textContent = "Couldn't make the QR code. Check your internet, or use Send me the link."; n.style.color = "var(--bad)"; }
 }
 async function sendLink(){
   const n = $("#moveNote"); n.style.color = "";
   const url = moveURL(await packCode());
-  if (navigator.share){ try{ await navigator.share({ title: "My Final Readiness progress", url }); n.textContent = "Open the link on your other device."; return; }catch(e){ if (e && e.name === "AbortError") return; } }
+  if (navigator.share){ try{ await navigator.share({ title: "My Study Room progress", url }); n.textContent = "Open the link on your other device."; return; }catch(e){ if (e && e.name === "AbortError") return; } }
   try{ await navigator.clipboard.writeText(url); n.textContent = "Link copied. Text or email it to yourself, then open it on your other device."; }
   catch(e){ const box = $("#expBox"); box.value = url; box.hidden = false; box.select(); $("#moveCard") && ($("#moveCard").open = true); n.textContent = "Copy the link under Use a copy and paste code instead."; }
 }
 async function loadFromHash(){
-  const m = location.hash.match(/^#move=([zt][A-Za-z0-9_-]+)/); if (!m) return;
+  const h = location.hash;
+  if (/^#(go|lect=)/.test(h)){
+    history.replaceState(null, "", location.pathname + location.search);
+    if (h === "#go") startSession();
+    else { const t = decodeURIComponent(h.slice(6)); if (TOPICS[t]){ V.lect = t; V.filter = "all"; V.view = "lect"; render(); } }
+    return;
+  }
+  const m = h.match(/^#move=([zt][A-Za-z0-9_-]+)/); if (!m) return;
   history.replaceState(null, "", location.pathname + location.search);
-  try{ const ns = await unpackCode("PN3R2." + m[1]); if (askReplace(ns)){ ST = ns; save(); V.view = "home"; render(); alert("Progress loaded. You're all set on this device."); } }
+  try{ const ns = await unpackCode("PN3R2." + m[1]); if (askReplace(ns)){ RP.replace(ns); V.view = "home"; render(); alert("Progress loaded. You're all set on this device."); } }
   catch(err){ alert(codeErr(err)); }
 }
 
 /* old long code (PN3R1), still accepted when pasted */
-function exportCode(){
-  const c = {}; Object.keys(ST.c).forEach(k => { const x = ST.c[k]; c[k] = [x.lv, x.at, x.last, x.n, x.danger ? 1 : 0, x.ts || 0]; });
-  return "PN3R1." + btoa(unescape(encodeURIComponent(JSON.stringify({ s: ST.step, n: ST.stats.n, c }))));
-}
 function importCode(code){
   const m = String(code).trim().match(/^PN3R1\.(.+)$/s); if (!m) throw 0;
   const d = JSON.parse(decodeURIComponent(escape(atob(m[1].replace(/\s+/g, "")))));
-  const ns = blank(); ns.step = d.s; ns.stats.n = d.n; ns.scope = ST.scope;
+  const ns = RP.blank(); ns.step = d.s; ns.stats.n = d.n; ns.scope = ST().scope; ns.scopeT = ST().scopeT;
   Object.keys(d.c).forEach(k => { const a = d.c[k]; if (ALL.includes(k)) ns.c[k] = { lv: a[0], at: a[1], last: a[2], n: a[3], danger: !!a[4], lq: null, ts: a[5] || 0 }; });
   return ns;
 }
 
 /* ---------- events ---------- */
+function keepOpen(){ const lp = $("#lectPick"); V.openLects = !!(lp && lp.open); const ex = document.querySelector("details.ex[open]"); V.openEx = ex ? ex.dataset.ex : null; }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
   if (act === "opt"){ const o = +b.dataset.o; if (V.q.type === "sata"){ V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); } else V.pick = o; render(); }
   else if (act === "conf") submit(b.dataset.c);
   else if (act === "ov") override();
-  else if (act === "next" || act === "go") startQ();
-  else if (act === "home"){ V.view = "home"; render(); scrollTo(0, 0); }
-  else if (act === "scope"){ V.msg = ""; const ex = b.dataset.ex; ST.scope = ST.scope.includes(ex) ? ST.scope.filter(x => x !== ex) : ST.scope.concat(ex); save(); render(); }
+  else if (act === "next") startQ();
+  else if (act === "go" || act === "again"){ keepOpen(); startSession(); }
+  else if (act === "retry"){ const ks = [...new Set(V.S.items.filter(i => !i.ok && !i.undone).map(i => i.k))]; startSession({ queue: shuffle(ks), label: "Practicing misses" }); }
+  else if (act === "fixDanger"){ startSession({ queue: ALL.filter(k => cat(ST().c[k]) === "danger"), label: "Danger zone" }); }
+  else if (act === "studyLect"){ const t = b.dataset.t; startSession({ pool: RP.keysOfTopic(t), label: TOPICS[t] }); }
+  else if (act === "retryLect"){ const t = b.dataset.t; startSession({ queue: shuffle([...new Set(RP.doneIn(t).filter(d => !d.h[0]).map(d => RP.keyOf(d.q)))]), label: TOPICS[t] + " misses" }); }
+  else if (act === "stop") stopForNow();
+  else if (act === "home"){ V.S = null; V.view = "home"; render(); scrollTo(0, 0); }
+  else if (act === "lect"){ keepOpen(); V.lect = b.dataset.t; V.filter = "all"; V.view = "lect"; render(); scrollTo(0, 0); }
+  else if (act === "filt"){ V.filter = b.dataset.f; render(); }
+  else if (act === "scope"){ keepOpen(); V.msg = ""; const ex = b.dataset.ex, ts = RP.TOPICS_IN.filter(t => EXAM_OF[t] === ex), sc = ST().scopeT, all = ts.every(t => sc.includes(t));
+    RP.set({ scopeT: all ? sc.filter(t => !ts.includes(t)) : [...new Set(sc.concat(ts))] }); render(); }
+  else if (act === "scopeT"){ keepOpen(); V.msg = ""; const t = b.dataset.t, sc = ST().scopeT; RP.set({ scopeT: sc.includes(t) ? sc.filter(x => x !== t) : sc.concat(t) }); render(); }
+  else if (act === "len"){ keepOpen(); RP.set({ len: +b.dataset.n }); render(); }
   else if (act === "qr") showQR();
   else if (act === "link") sendLink();
   else if (act === "exp") packCode().then(code => { const box = $("#expBox"); box.value = code; box.hidden = false; box.select();
     const n = $("#expNote"); if (navigator.clipboard) navigator.clipboard.writeText(box.value).then(() => n.textContent = "Copied. Paste it on your other device.", () => n.textContent = "Select the code below and copy it."); else n.textContent = "Select the code below and copy it."; });
-  else if (act === "imp"){ const n = $("#impNote"); readCode($("#impBox").value).then(ns => { if (!askReplace(ns)) return; ST = ns; save(); render(); },
+  else if (act === "imp"){ const n = $("#impNote"); readCode($("#impBox").value).then(ns => { if (!askReplace(ns)) return; RP.replace(ns); render(); },
       err => { n.textContent = codeErr(err); n.style.color = "var(--bad)"; }); }
-  else if (act === "reset"){ if (confirm("Erase all readiness progress on this device? This can't be undone.")){ ST = blank(); save(); render(); } }
+  else if (act === "reset"){ if (confirm("Erase all readiness progress on this device? This can't be undone.")){ RP.replace(RP.blank()); render(); } }
 });
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
   if (V.view === "q"){ const n = parseInt(e.key, 10);
     if (n >= 1 && n <= V.order.length){ const o = V.order[n - 1]; if (V.q.type === "sata") V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); else V.pick = o; render(); } }
 });
+/* progress changed in another tab (say, a group room): refresh the numbers when you come back */
+window.addEventListener("storage", e => { if (e.key === RP.KEY && (V.view === "home" || V.view === "lect")){ RP.fresh(); render(); } });
 render();
 loadFromHash();
 window.addEventListener("hashchange", loadFromHash);
