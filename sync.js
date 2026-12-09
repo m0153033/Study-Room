@@ -17,7 +17,7 @@ const SYNC = (() => {
   async function get(params){ const r = await fetch(SYNC_URL + "?" + new URLSearchParams(Object.assign({ t: Date.now() }, params))); return r.json(); }
   async function post(o, keepalive){ const r = await fetch(SYNC_URL, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(o), keepalive: !!keepalive }); return r.json(); }
   const ERR = { pin: "That PIN doesn't match the one saved with this name.", locked: "Too many wrong PINs. Wait 15 minutes and try again.", missing: "Type your name and a PIN of at least 4 numbers.", big: "Your progress is too big to save. Tell Claude.", server: "The sync server had a problem. Try again in a minute." };
-  const errText = r => r && r.err === "pin" && C ? "Your PIN doesn't match anymore (it may have been reset). Tap Turn off sync on this device, then turn it back on with your new PIN."
+  const errText = r => r && r.err === "pin" && C ? "Your PIN doesn't match anymore (it may have been reset). Sign out on this device, then sign in again with your new PIN."
     : ERR[r && r.err] || "Couldn't reach the sync server. Check your internet.";
 
   async function push(){
@@ -62,12 +62,12 @@ const SYNC = (() => {
     if (!r || !r.ok) throw new Error(errText(r));
     const local = RP.fresh().stats.n;
     C = { name, pin, ts: 0, dirty: false, at: 0 }; wr(C);
-    if (!r.found){ await push(); return `Sync is on. Your progress is saved under ${name}. On your other devices, turn on sync with the same name and PIN.`; }
+    if (!r.found){ await push(); return `You're signed in as ${name}. Your progress now saves to your account. On your other devices, sign in with the same name and PIN.`; }
     if (local > r.n && !confirm(`This device has ${local} answers, and your saved progress has ${r.n}.\n\nOK = keep this device's progress (it replaces the saved copy).\nCancel = load the saved progress onto this device.`)){ /* fall through to load */ }
-    else if (local > r.n){ C.dirty = true; wr(C); await push(); return `Sync is on. This device's progress (${local} answers) is now your saved copy.`; }
+    else if (local > r.n){ C.dirty = true; wr(C); await push(); return `You're signed in. This device's progress (${local} answers) is now your saved copy.`; }
     try{ await apply(r.code); }catch(e){ throw new Error("Your saved progress is from a different version of the questions. Refresh the page and try again."); }
     C.ts = r.ts; C.at = Date.now(); S.at = C.at; wr(C); set("saved");
-    return `Sync is on. Loaded your progress (${r.n} answers).`;
+    return `You're signed in. Loaded your progress (${r.n} answers).`;
   }
   function disconnect(){ C = null; wr(null); set("off"); }
   const nick = () => { try{ return JSON.parse(localStorage.getItem("pn3e4_nick")) || ""; }catch(e){ return ""; } };

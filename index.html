@@ -221,6 +221,10 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
 .slot.ok{border-color:var(--ok);background:var(--ok-soft)} .slot.bad{border-color:var(--bad);background:var(--bad-soft)}
 .bt-mid .slot{border-width:2.5px}
 .bank{display:flex;flex-direction:column;gap:8px}
+/* Study on my own: Study | Practice exam tabs (ready.html, exam.html) */
+.modetabs{display:flex;gap:4px;background:var(--sunk);border-radius:12px;padding:4px;margin:4px 0 18px;max-width:420px}
+.modetabs a{flex:1;text-align:center;padding:10px 12px;border-radius:9px;font-weight:700;text-decoration:none;color:var(--muted)}
+.modetabs a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 /* practice exam */
 .navgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
 .nq{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-family:var(--f-mono);font-size:14px;position:relative}
@@ -759,7 +763,7 @@ function render(){
   if (focusId){ const f = document.getElementById(focusId); if (f){ f.focus(); try{ f.setSelectionRange(selS, selS); }catch(e){} } }
 }
 function renderInner(v, el){
-  $("#homeBtn").hidden = v === "home";
+  $("#homeBtn").hidden = v === "home" || v === "signin";
   if (v === "home") el.innerHTML = vHome();
   else if (v === "name") el.innerHTML = vName();
   else if (v === "setup") el.innerHTML = vSetup();
@@ -767,6 +771,7 @@ function renderInner(v, el){
   else if (v === "join") el.innerHTML = vJoin();
   else if (v === "play") el.innerHTML = playView();
   else if (v === "admin") el.innerHTML = vAdmin();
+  else if (v === "signin") el.innerHTML = vSignin();
   renderStatus();
   bind(v);
 }
@@ -787,6 +792,33 @@ function blueprintCard(){
     return `<div class="bar" style="grid-template-columns:minmax(0,1fr) auto auto"><span class="lbl" style="white-space:normal;overflow:visible;text-overflow:clip;color:var(--ink)"><b>${esc(e.name)}</b> ${RP.countdownPill(e.id)}<br><span class="muted" style="font-size:13px">${ready.length ? ready.map(t => esc(TOPICS[t])).join(" · ") : ts.map(t => esc(TOPICS[t])).join(" · ")}</span></span>${bp}${n ? (RP.ST.stats.n ? `<span class="pill accent">${RP.pct(RP.score(RP.keysOfExam(e.id)))}% ready</span>` : `<span class="pill ok">${n} questions</span>`) : `<span class="pill">Coming soon</span>`}</div>`; }).join("");
   return `<div class="card stack" style="gap:10px"><div class="eyebrow">What's in the room · ${READY.length} lectures loaded</div><div class="stack" style="gap:12px">${rows}</div><p class="muted" style="font-size:14px"><b>Final</b> ${RP.countdownPill("final")} mixes every loaded exam: one question per concept, so every topic gets covered once.</p></div>`;
 }
+/* ---------- sign in (name + PIN sync, sync.js) ----------
+   First visit on a device: a sign-in screen, so switching devices pulls your progress before you start.
+   "Study on this device only" skips it (remembered); the home page always has Sign in / Sync now. */
+const SIGN = { err: "", busy: false };
+const syncWhen = () => { const s = SYNC.state; return s.status === "saving" ? "Syncing…" : s.status === "saved" ? `Synced${s.at ? " " + new Date(s.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""}` : s.status === "offline" ? "Offline, saved on this device" : s.status === "error" ? s.msg : ""; };
+function accountRow(){
+  if (!SYNC.available) return "";
+  if (SYNC.on) return `<div class="card row" style="justify-content:space-between;padding:12px 16px"><span>Signed in as <b>${esc(SYNC.name)}</b> · <span class="muted" id="acctNote" style="${SYNC.state.status === "error" ? "color:var(--bad)" : ""}">${esc(syncWhen())}</span></span>
+    <span class="row" style="gap:6px"><button class="btn" data-act="syncNow">Sync now</button><button class="linkbtn" data-act="signOut">Sign out</button></span></div>`;
+  return `<div class="card row" style="justify-content:space-between;padding:12px 16px"><span class="muted">Sign in to keep your progress on all your devices.</span><button class="btn primary" data-act="signOpen">Sign in</button></div>`;
+}
+function vSignin(){
+  return `<div class="card stack" style="gap:16px;max-width:520px;margin:0 auto">
+    <div class="stack" style="gap:6px"><div class="eyebrow">Welcome to the Study Room</div><h1 style="font-size:clamp(26px,4vw,34px);margin:0">Sign in</h1>
+    <p class="muted">Use the same name and PIN on every phone and laptop, and your progress follows you. <b>New here?</b> Type your name and make up a PIN: that creates your account.</p></div>
+    <label class="stack" style="gap:4px"><b>Name</b><input id="signName" type="text" autocomplete="username" maxlength="40" value="${esc(SIGN.name != null ? SIGN.name : S.nick || "")}"></label>
+    <label class="stack" style="gap:4px"><b>PIN (4 or more numbers)</b><input id="signPin" type="password" inputmode="numeric" autocomplete="current-password" maxlength="8"></label>
+    ${SIGN.err ? `<p style="color:var(--bad)">${esc(SIGN.err)}</p>` : ""}
+    <div class="row"><button class="btn primary big" data-act="signGo" ${SIGN.busy ? "disabled" : ""}>${SIGN.busy ? "Signing in…" : "Sign in"}</button><button class="linkbtn" data-act="signSkip">Study on this device only</button></div>
+    <p class="muted" style="font-size:13px">Pick a PIN you don't use for anything important. Forgot your PIN? Ask Mindy to reset it.</p></div>`;
+}
+async function signIn(){
+  const n = $("#signName"), p = $("#signPin"); SIGN.name = n ? n.value : ""; SIGN.err = ""; SIGN.busy = true; render();
+  try{ const msg = await SYNC.connect(SIGN.name, p ? p.value : "");
+    S.nick = SYNC.name; LS.set("nick", S.nick); SIGN.busy = false; SIGN.name = null; S.toast = msg; S.view = "home"; render(); }
+  catch(err){ SIGN.busy = false; SIGN.err = err.message; render(); const f = $("#signPin"); f && f.focus(); }
+}
 /* countdown to the next exam that has a date (EXAMS[].date / FINAL_DATE in questions.js) */
 function nextExamCard(){
   const n = RP.nextExam(); if (!n) return "";
@@ -804,7 +836,7 @@ function progressCard(){
     <span class="muted" style="font-size:14px">${st.stats.n} questions answered · ${c.mast}/${all.length} concepts mastered${dz ? ` · <span style="color:var(--bad)">${dz} in the danger zone</span>` : ""}</span></div>
     <div class="stack" style="gap:8px">${rows}</div>
     <div class="row"><a class="btn primary" href="ready.html#go">Keep studying</a><a class="btn" href="ready.html">See the questions I've done</a></div>
-    ${SYNC.available ? `<p class="muted" style="font-size:13px;margin:0">${SYNC.on ? `Synced as <b>${esc(SYNC.name)}</b> across your devices.` : `<a class="linkbtn" href="ready.html#sync">Turn on sync</a> to use this progress on your phone and laptop.`}</p>` : ""}</div>`;
+    ${SYNC.available ? `<p class="muted" style="font-size:13px;margin:0">${SYNC.on ? `Signed in as <b>${esc(SYNC.name)}</b>: saved across your devices.` : `<button class="linkbtn" data-act="signOpen">Sign in</button> to use this progress on your phone and laptop.`}</p>` : ""}</div>`;
 }
 function vHome(){
   const saved = LS.get("game", null);
@@ -812,15 +844,15 @@ function vHome(){
   const toast = S.toast ? `<div class="banner" role="status">${esc(S.toast)}</div>` : ""; S.toast = "";
   return `<div class="stack" style="gap:20px">${toast}
     <div class="stack" style="gap:8px"><h1>Study every PN III exam, together.</h1>
-    <p class="muted" style="max-width:62ch">Pick Exam 1, 2, 3, 4 or 5, or the Final. Every concept from those lectures comes up at least once. Miss one and a fresh question on that topic comes up a few questions later. Nobody sees anyone else's answers or score; your results stay on your own device.</p></div>
+    <p class="muted" style="max-width:62ch">Pick Exam 1, 2, 3, 4 or 5, or the Final. Every concept from those lectures comes up at least once. Miss one and a fresh question on that topic comes up a few questions later. Nobody sees anyone else's answers or score.</p></div>
+    ${accountRow()}
     ${nextExamCard()}
     ${resume}
     ${progressCard()}
     <div class="modes">
       <button class="mode" data-act="pick" data-role="host"><span class="tag">Group</span><h3>Host a group</h3><p class="muted">Open a room and get a one-word password. Friends open this site on any phone or laptop and type it in. No accounts or sign-ups.</p></button>
       <button class="mode" data-act="pick" data-role="player"><span class="tag">Group</span><h3>Join a group</h3><p class="muted">Type the host's password and you're in. You'll see each question and answer right here.</p></button>
-      <a class="mode" href="ready.html" style="border-color:var(--accent)"><span class="tag">Solo</span><h3>Study on my own</h3><p class="muted">Pick an exam or single lectures. Rate how sure you are before each answer, see what you missed, and watch your ready % climb. Mastered concepts drop out.</p></a>
-      <a class="mode" href="exam.html"><span class="tag">Exam prep</span><h3>Practice exam</h3><p class="muted">A full-length mock exam built like the real one, with an optional timer and no answers until you submit. Then review every question and see your weakest lectures.</p></a>
+      <a class="mode" href="ready.html" style="border-color:var(--accent)"><span class="tag">Solo</span><h3>Study on my own</h3><p class="muted">Study an exam or single lectures and watch your ready % climb, or take a timed <b>practice exam</b> built like the real one. Mastered concepts drop out.</p></a>
       <a class="mode" href="medpass.html"><span class="tag">Medications</span><h3>Med Pass</h3><p class="muted">Learn, sort and test the meds from every exam. Pick Exam 1, 2, 3 or 4 (or all). Opens on its own page.</p></a>
     </div>
     ${READY.length ? "" : `<div class="banner">Questions are being added one lecture at a time. Check back soon.</div>`}
@@ -1117,6 +1149,8 @@ let lastBound = null;
 function bind(v){
   const n = $("#roomName") || $("#nick"); if (n && lastBound !== "name") n.focus();
   lastBound = v;
+  if (v === "signin"){ const nm = $("#signName"), pn = $("#signPin"); (nm && !nm.value ? nm : pn) && (nm && !nm.value ? nm : pn).focus();
+    [nm, pn].forEach(f => f && (f.onkeydown = e => { if (e.key === "Enter") signIn(); })); }
   const hp = $("#hp"); if (hp) hp.onchange = () => { S.hostPlays = hp.checked; };
   document.querySelectorAll('input[name=mode]').forEach(r => r.onchange = () => { S.setup.mode = r.value; render(); });
   const ap = $("#admPw"); if (ap){ ap.focus(); ap.onkeydown = e => { if (e.key === "Enter"){ const b = document.querySelector('[data-act=admGo]'); b && b.click(); } }; }
@@ -1135,6 +1169,11 @@ function doSubmit(){
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
+  if (act === "signOpen"){ SIGN.err = ""; S.view = "signin"; render(); return; }
+  if (act === "signGo"){ signIn(); return; }
+  if (act === "signSkip"){ LS.set("signinSkip", 1); S.view = "home"; render(); return; }
+  if (act === "syncNow"){ SYNC.pull(); return; }
+  if (act === "signOut"){ if (confirm("Sign out on this device? Your progress stays here and in the cloud; sign in again anytime.")){ SYNC.disconnect(); render(); } return; }
   if (act === "admin"){ S.view = "admin"; ADM.err = ""; render(); if (ADM.pw) admLoad(); clearInterval(ADM.timer); ADM.timer = setInterval(() => { if (S.view === "admin" && ADM.data) admLoad(); else if (S.view !== "admin") clearInterval(ADM.timer); }, 30000); return; }
   else if (act === "admGo"){ const f = $("#admPw"); ADM.pw = (f && f.value || "").trim(); if (!ADM.pw){ f && f.focus(); return; } admLoad(); return; }
   else if (act === "admRefresh"){ admLoad(); return; }
@@ -1210,7 +1249,9 @@ setInterval(() => { if (S.hist) LS.set("hist", S.hist); }, 4000);
 render();
 /* progress from your other devices; the admin page opens from the private link index.html#admin */
 SYNC.onPull(() => { if (S.view === "home") render(); });
+SYNC.onStatus(() => { const n = $("#acctNote"); if (n){ n.textContent = syncWhen(); n.style.color = SYNC.state.status === "error" ? "var(--bad)" : ""; } });
 SYNC.pull();
+if (SYNC.available && !SYNC.on && !LS.get("signinSkip", 0) && S.view === "home" && location.hash !== "#admin"){ S.view = "signin"; render(); }
 if (location.hash === "#admin"){ const ab = document.createElement("button"); ab.dataset.act = "admin"; ab.hidden = true; document.body.appendChild(ab); setTimeout(() => { ab.click(); ab.remove(); }, 0); }
 
 </script>

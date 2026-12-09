@@ -221,6 +221,10 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
 .slot.ok{border-color:var(--ok);background:var(--ok-soft)} .slot.bad{border-color:var(--bad);background:var(--bad-soft)}
 .bt-mid .slot{border-width:2.5px}
 .bank{display:flex;flex-direction:column;gap:8px}
+/* Study on my own: Study | Practice exam tabs (ready.html, exam.html) */
+.modetabs{display:flex;gap:4px;background:var(--sunk);border-radius:12px;padding:4px;margin:4px 0 18px;max-width:420px}
+.modetabs a{flex:1;text-align:center;padding:10px 12px;border-radius:9px;font-weight:700;text-decoration:none;color:var(--muted)}
+.modetabs a[aria-current="page"]{background:var(--surface);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 /* practice exam */
 .navgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
 .nq{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-family:var(--f-mono);font-size:14px;position:relative}
@@ -231,9 +235,10 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
 </style>
 <div class="wrap">
   <div class="topbar">
-    <div class="brand"><b>Study Room</b><span class="muted">· Practice exam</span></div>
+    <div class="brand"><b>Study Room</b><span class="muted">· Study on my own</span></div>
     <div class="row" style="gap:6px"><span id="hdrTimer" class="pill accent" hidden></span><a class="linkbtn" href="index.html" id="backLink">Back to Study Room</a></div>
   </div>
+  <nav class="modetabs" aria-label="Study on my own"><a href="ready.html">Study</a><a href="exam.html" aria-current="page">Practice exam</a></nav>
   <section id="scr" aria-live="polite"></section>
 </div>
 <script src="questions.js"></script>
@@ -453,6 +458,7 @@ function vRes(){
 }
 function render(){
   $("#scr").innerHTML = V.view === "q" ? vQ() : V.view === "review" ? vReview() : V.view === "res" ? vRes() : vSetup();
+  $(".modetabs").hidden = V.view === "q" || V.view === "review";   // no tab-hopping mid-exam (it's saved either way)
   $("#backLink").textContent = V.view === "q" || V.view === "review" ? "Leave (your exam is saved)" : "Back to Study Room";
 }
 
