@@ -12,8 +12,13 @@
 const RP = (() => {
   const GAP = 8, THINK = 3, KEY = "pn3ready_v1";
   const isHi = (t, c) => !!(HI[t] && HI[t].includes(c));
-  const BYC = {}, QIX = {};
-  BANK.forEach((q, i) => { QIX[q.id] = i; if (q.type === "num") return; const k = q.t + "|" + q.c; (BYC[k] = BYC[k] || []).push(q); });
+  /* ALLQ = classic bank, then NGN-style items (questions.js). QIX = position in ALLQ (used by the move-progress code). */
+  const NGNL = typeof NGN === "object" ? NGN : [], ALLQ = BANK.concat(NGNL);
+  const BYC = {}, NGNC = {}, QIX = {};
+  ALLQ.forEach((q, i) => { QIX[q.id] = i; });
+  BANK.forEach(q => { if (q.type === "num") return; const k = q.t + "|" + q.c; (BYC[k] = BYC[k] || []).push(q); });
+  NGNL.forEach(q => { const k = q.t + "|" + q.c; (NGNC[k] = NGNC[k] || []).push(q); });
+  const Q = id => ALLQ[QIX[id]];
   const EXAM_OF = {}; EXAMS.forEach(e => e.topics.forEach(t => EXAM_OF[t] = e.id));
   const ALL = [];
   EXAMS.forEach(e => e.topics.forEach(t => Object.keys(CONCEPTS[t] || {}).forEach(c => { if (BYC[t + "|" + c]) ALL.push(t + "|" + c); })));
@@ -23,7 +28,8 @@ const RP = (() => {
   const cname = k => (CONCEPTS[tOf(k)] || {})[cOf(k)] || cOf(k);
   const keyOf = q => q.t + "|" + q.c;
 
-  function blank(){ return { v: 1, step: 0, c: {}, seen: {}, qh: {}, recent: [], scope: EXAMS.map(e => e.id), scopeT: TOPICS_IN.slice(), len: 25, stats: { n: 0 } }; }
+  /* ngn: "off" | "mix" (NGN items mixed in) | "only" (NGN items only) */
+  function blank(){ return { v: 1, step: 0, c: {}, seen: {}, qh: {}, recent: [], scope: EXAMS.map(e => e.id), scopeT: TOPICS_IN.slice(), len: 25, ngn: "off", stats: { n: 0 } }; }
   function load(){
     try{ const s = JSON.parse(localStorage.getItem(KEY));
       if (s && s.v === 1){ const o = Object.assign(blank(), s);
@@ -44,10 +50,12 @@ const RP = (() => {
   const pct = x => Math.round(x * 100);
   const keysOfExam = id => ALL.filter(k => EXAM_OF[tOf(k)] === id);
   const keysOfTopic = t => ALL.filter(k => tOf(k) === t);
-  const inScope = () => ALL.filter(k => ST.scopeT.includes(tOf(k)));
+  const ngnMode = () => NGNL.length ? (ST.ngn || "off") : "off";
+  const usable = keys => ngnMode() === "only" ? keys.filter(k => NGNC[k]) : keys;    // NGN only: just concepts that have NGN items
+  const inScope = () => usable(ALL.filter(k => ST.scopeT.includes(tOf(k))));
   /* questions answered in a topic, newest first: [{q, h:[lastOk, nRight, nWrong, step]}] */
-  function doneIn(t){ return Object.keys(ST.qh).map(id => ({ q: BANK[QIX[id]], h: ST.qh[id] })).filter(d => d.q && d.q.t === t).sort((a, b) => b.h[3] - a.h[3]); }
-  function doneCount(keys){ const ts = new Set(keys.map(tOf)); let n = 0, ok = 0; Object.keys(ST.qh).forEach(id => { const q = BANK[QIX[id]]; if (q && ts.has(q.t)){ n++; if (ST.qh[id][0]) ok++; } }); return { n, ok }; }
+  function doneIn(t){ return Object.keys(ST.qh).map(id => ({ q: Q(id), h: ST.qh[id] })).filter(d => d.q && d.q.t === t).sort((a, b) => b.h[3] - a.h[3]); }
+  function doneCount(keys){ const ts = new Set(keys.map(tOf)); let n = 0, ok = 0; Object.keys(ST.qh).forEach(id => { const q = Q(id); if (q && ts.has(q.t)){ n++; if (ST.qh[id][0]) ok++; } }); return { n, ok }; }
 
   /* ---------- what to ask next ---------- */
   const rand = a => a[Math.floor(Math.random() * a.length)];
@@ -72,7 +80,10 @@ const RP = (() => {
   }
   /* a question for this concept: not the one asked last time, least-asked first */
   function questionFor(k){
-    const x = ST.c[k], qs = BYC[k].filter(q => !x || q.id !== x.lq || BYC[k].length === 1);
+    const m = ngnMode(), ng = NGNC[k] || [];
+    /* NGN mixed in: 40% of the time, when this concept has NGN items. Case items can stand alone: the chart shows with them. */
+    const src = m === "only" && ng.length ? ng : m === "mix" && ng.length && Math.random() < 0.4 ? ng : (BYC[k] || ng);
+    const x = ST.c[k], qs = src.filter(q => !x || q.id !== x.lq || src.length === 1);
     const min = Math.min(...qs.map(q => ST.seen[q.id] || 0));
     return rand(qs.filter(q => (ST.seen[q.id] || 0) === min));
   }
@@ -81,7 +92,7 @@ const RP = (() => {
      conf: "know" | "think" | "guess". Returns what changed so the page can explain it. */
   function record(q, ok, conf){
     fresh();
-    const k = keyOf(q); if (!BYC[k]) return null;
+    const k = keyOf(q); if (!BYC[k] && !NGNC[k]) return null;
     const x = ST.c[k] || { lv: 0, at: -99, last: 0, n: 0, danger: false, lq: null, ts: 0 };
     const before = cat(ST.c[k]), wasDanger = x.danger, prev = ST.c[k] ? Object.assign({}, ST.c[k]) : null;
     ST.step++; x.n++; x.last = ST.step; x.lq = q.id; ST.seen[q.id] = (ST.seen[q.id] || 0) + 1; ST.stats.n++;
@@ -123,7 +134,7 @@ const RP = (() => {
   function set(patch){ fresh(); Object.assign(ST, patch); save(); }
   function replace(ns){ ST = ns; save(); }
 
-  return { GAP, THINK, KEY, ALL, BYC, QIX, EXAM_OF, TOPICS_IN, tOf, cOf, W, cname, keyOf, isHi,
+  return { GAP, THINK, KEY, ALL, ALLQ, Q, NGNL, NGNC, ngnMode, usable, BYC, QIX, EXAM_OF, TOPICS_IN, tOf, cOf, W, cname, keyOf, isHi,
     get ST(){ return ST; }, blank, load, save, fresh, set, replace,
     val, cat, score, counts, pct, keysOfExam, keysOfTopic, inScope, doneIn, doneCount, isMast,
     nextConcept, questionFor, record, undo };

@@ -8,7 +8,8 @@ src = open(out, encoding="utf-8").read()
 def grab(name):
     i = src.index(f"const {name} = ") + len(f"const {name} = "); j = src.index(";\n", i); return json.loads(src[i:j])
 EXAMS, TOPICS, CONCEPTS, HI = grab("EXAMS"), grab("TOPICS"), grab("CONCEPTS"), grab("HI")
-BANK = [json.loads(l.rstrip(",")) for l in src[src.index("const BANK = [")+15:src.rindex("];")].splitlines() if l.startswith("{")]
+_b = src.index("const BANK = [") + 15
+BANK = [json.loads(l.rstrip(",")) for l in src[_b:src.index("\n];", _b)].splitlines() if l.startswith("{")]   # classic bank only (NGN items follow it)
 if len(sys.argv) < 2 or sys.argv[1] == "--list":
     for e in EXAMS:
         print(e["name"], ":", ", ".join(f"{t} ({TOPICS[t]}, {len(CONCEPTS[t])} concepts)" for t in e["topics"] if CONCEPTS.get(t)))

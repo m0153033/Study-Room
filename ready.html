@@ -185,6 +185,42 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
 .lenrow{display:flex;gap:8px;flex-wrap:wrap}
 .lect .lname{min-width:0}
 .lect a,.lect button.linkbtn{font-size:13px}
+/* NGN-style questions (ngn.js) */
+.case{border:1px solid var(--line);border-radius:12px;background:var(--sunk);padding:12px 14px;display:flex;flex-direction:column;gap:10px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px}
+.tab[aria-selected="true"]{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.tabbody{white-space:pre-line;font-size:16px;line-height:1.5;background:var(--surface);border-radius:10px;padding:12px 14px;border:1px solid var(--line)}
+.mx{display:flex;flex-direction:column;gap:10px}
+.mrow{border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:12px;display:flex;flex-direction:column;gap:8px}
+.mtx{font-weight:600}
+.mcells{display:flex;gap:8px;flex-wrap:wrap}
+.mcell{flex:1 1 120px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);font-weight:700;font-size:14px;padding:8px}
+.mcell[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent)}
+.mcell.ok{background:var(--ok-soft);border-color:var(--ok)} .mcell.bad{background:var(--bad-soft);border-color:var(--bad)}
+.mwhy{font-size:14px;color:var(--muted)} .mwhy.miss{color:var(--bad)}
+.cloze{font-size:clamp(17px,2vw,20px);line-height:2.1}
+.cloze select{font:inherit;font-size:16px;padding:6px 8px;border-radius:8px;border:1.5px solid var(--accent);background:var(--surface);color:var(--ink);max-width:100%}
+.cloze select.ok{border-color:var(--ok);background:var(--ok-soft)} .cloze select.bad{border-color:var(--bad);background:var(--bad-soft)}
+.cloze .fix{color:var(--ok);font-weight:700;font-size:15px}
+.opt.ord .k{background:var(--sunk)} .opt.ord[aria-pressed="true"] .k{background:var(--accent);color:var(--accent-ink)}
+.ordrev{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px}
+.ordrev ol{margin:6px 0 0;padding-left:22px} .ordrev li{margin:4px 0;padding:2px 6px;border-radius:6px}
+.ordrev li.ok{background:var(--ok-soft)} .ordrev li.bad{background:var(--bad-soft)}
+.hlpass{font-size:17px;line-height:2;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.hl{font:inherit;border:0;border-bottom:2px dotted var(--muted);background:none;padding:1px 2px;border-radius:4px;color:inherit;cursor:pointer}
+.hl.on{background:#ffe680;color:#1c1c1c;border-bottom-color:transparent}
+.hl.ok{background:var(--ok-soft);outline:2px solid var(--ok);color:var(--ink)} .hl.bad{background:var(--bad-soft);outline:2px solid var(--bad);color:var(--ink)}
+.hl.missed{outline:2px dashed var(--ok);background:none}
+.hl:disabled{cursor:default}
+.bowtie{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;align-items:center}
+@media (max-width:560px){.bowtie{grid-template-columns:1fr}}
+.bt-side,.bt-mid{display:flex;flex-direction:column;gap:6px}
+.slot{border:1.5px solid var(--accent);border-radius:10px;padding:8px 10px;min-height:42px;background:var(--surface);font-size:14px;font-weight:600}
+.slot.empty{border-style:dashed;color:var(--muted);font-weight:400}
+.slot.ok{border-color:var(--ok);background:var(--ok-soft)} .slot.bad{border-color:var(--bad);background:var(--bad-soft)}
+.bt-mid .slot{border-width:2.5px}
+.bank{display:flex;flex-direction:column;gap:8px}
 /* practice exam */
 .navgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(42px,1fr));gap:6px}
 .nq{min-height:42px;border-radius:10px;border:1px solid var(--line);background:var(--surface);font-family:var(--f-mono);font-size:14px;position:relative}
@@ -202,6 +238,7 @@ textarea{font:inherit;font-family:var(--f-mono);font-size:12px;width:100%;min-he
 </div>
 <script src="questions.js"></script>
 <script src="progress.js"></script>
+<script src="ngn.js"></script>
 <script>
 /* ============ STUDY ON MY OWN (readiness) ============
    The scoring and the question picker live in progress.js (RP), shared with the home screen and group rooms.
@@ -219,6 +256,7 @@ const V = { view: "home", q: null, k: null, order: null, pick: null, res: null, 
 
 function shuffle(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function grade(q, a){
+  if (NG.isNew(q)) return NG.grade(q, a).ok;
   if (q.type === "mc") return a === q.a;
   if (!Array.isArray(a)) return false;
   const s = [...a].sort((x, y) => x - y), k = [...q.a].sort((x, y) => x - y);
@@ -229,7 +267,7 @@ function grade(q, a){
 function startSession(o){
   o = o || {};
   RP.fresh();
-  V.S = { len: o.queue ? 0 : ST().len, n: 0, right: 0, items: [], queue: o.queue ? o.queue.slice() : null, pool: o.pool || null, label: o.label || "" };
+  V.S = { len: o.queue || o.qlist ? 0 : ST().len, n: 0, right: 0, items: [], queue: o.queue ? o.queue.slice() : null, qlist: o.qlist ? o.qlist.slice() : null, pool: o.pool || null, label: o.label || "" };
   startQ();
 }
 function sessionPool(){ return V.S && V.S.pool ? V.S.pool : RP.inScope(); }
@@ -238,14 +276,18 @@ function startQ(){
   const S = V.S; if (!S){ startSession(); return; }
   if (S.len && S.n >= S.len){ endSession(); return; }
   let k = null;
+  if (S.qlist){ const q = S.qlist.shift(); if (!q){ endSession(); return; } showQ(RP.keyOf(q), q); return; }
   if (S.queue){ while (S.queue.length && !k){ const c = S.queue.shift(); if (!RP.isMast(ST().c[c])) k = c; } if (!k){ endSession(); return; } }
   else {
     if (!sessionPool().length){ V.view = "home"; V.msg = "Pick at least one exam or lecture."; render(); return; }
     k = RP.nextConcept(sessionPool());
   }
   if (!k){ if (S.n){ endSession("Everything here is mastered."); return; } V.view = "home"; V.msg = "Everything in this selection is mastered. Pick another exam or lecture to keep studying."; V.S = null; render(); scrollTo(0, 0); return; }
-  V.msg = ""; V.k = k; V.q = RP.questionFor(k); V.order = shuffle(V.q.o.map((_, i) => i));
-  V.pick = V.q.type === "sata" ? [] : null; V.res = null; V.view = "q"; render(); scrollTo(0, 0);
+  showQ(k, RP.questionFor(k));
+}
+function showQ(k, q){
+  V.msg = ""; V.k = k; V.q = q; V.order = NG.isNew(q) ? NG.layout(q) : shuffle(q.o.map((_, i) => i));
+  V.pick = NG.blank(q); V.res = null; V.view = "q"; render(); scrollTo(0, 0);
 }
 function submit(conf){
   const q = V.q, ok = grade(q, V.pick);
@@ -281,11 +323,12 @@ function examBlock(e){
   return `<details class="ex" ${V.openEx === e.id ? "open" : ""} data-ex="${e.id}"><summary><div class="exrow"><b>${esc(e.name)}</b>${stackbar(keys)}<span class="mono" style="text-align:right">${pct(p)}%</span></div><div class="muted" style="font-size:13px;margin-top:4px">${d.n} question${d.n === 1 ? "" : "s"} done · ${counts(keys).mast}/${keys.length} concepts mastered</div></summary><div class="stack" style="gap:6px;margin-top:10px">${lects}</div></details>`;
 }
 function optsStatic(q){
+  if (NG.isNew(q)) return NG.view(q, NG.key(q), null, true) + NG.whyHTML(q);
   const keys = q.type === "mc" ? [q.a] : q.a;
   return `<div class="opts">${q.o.map((o, i) => `<button class="opt${q.type === "sata" ? " sata" : ""}${keys.includes(i) ? " right" : ""}" disabled><span class="k">${letter(i)}</span><span class="tx">${esc(o)}</span></button>`).join("")}</div>`;
 }
 function whyStatic(q){
-  if (!q.w || !q.w.length) return "";
+  if (NG.isNew(q) || !q.w || !q.w.length) return "";   // NGN types: optsStatic already adds their notes
   const keys = q.type === "mc" ? [q.a] : q.a, wrong = q.o.map((_, i) => i).filter(i => !keys.includes(i));
   const items = wrong.map((i, n) => q.w[n] ? `<li><b>${letter(i)}.</b> <span class="opt-t">${esc(q.o[i])}</span> — ${esc(q.w[n])}</li>` : "").filter(Boolean).join("");
   return items ? `<div class="why"><h4>${q.type === "sata" ? "Why the others don't belong" : "Why the other choices are wrong"}</h4><ul>${items}</ul></div>` : "";
@@ -293,7 +336,7 @@ function whyStatic(q){
 /* one answered question, closed by default: tap to see the answer and rationale */
 function qRow(q, ok, sub){
   return `<details class="qrow"><summary><span class="mk ${ok ? "ok" : "bad"}" aria-label="${ok ? "Right" : "Missed"}">${ok ? "✓" : "✗"}</span><span><span>${esc(q.q)}</span>${sub ? `<br><span class="muted" style="font-size:13px">${sub}</span>` : ""}</span></summary>
-    <div class="body">${optsStatic(q)}<div class="rationale">${esc(q.r)}</div>${whyStatic(q)}</div></details>`;
+    <div class="body">${NG.caseHTML(q)}${optsStatic(q)}<div class="rationale">${esc(q.r)}</div>${whyStatic(q)}</div></details>`;
 }
 
 /* ---------- views ---------- */
@@ -309,9 +352,19 @@ function scopeCard(){
     <div class="chips">${chips}</div>
     <details ${V.openLects ? "open" : ""} id="lectPick"><summary class="muted" style="cursor:pointer">Pick single lectures instead</summary><div class="stack" style="gap:12px;margin-top:10px">${lects}</div></details>
     <div class="stack" style="gap:6px"><b style="font-size:14px">Session length</b><div class="lenrow">${lens}</div></div>
+    ${ngnCard()}
     <div class="row"><button class="btn primary big" data-act="go" ${p.length ? "" : "disabled"}>${ST().stats.n ? "Keep studying" : "Start"}</button>
     <span class="muted" style="font-size:15px">${p.length ? `${pct(score(p))}% ready in this selection · ${counts(p).mast}/${p.length} concepts mastered` : "Pick at least one exam or lecture."}</span></div>
   </div>`;
+}
+/* NGN switch: which lectures have NGN items so far, and a case-study session */
+function ngnCard(){
+  if (!RP.NGNL.length) return "";
+  const m = RP.ngnMode(), ts = [...new Set(RP.NGNL.map(q => q.t))], cases = Object.keys(NG.CASES).filter(c => ST().scopeT.includes(c.split("~")[0]));
+  return `<div class="stack" style="gap:6px"><b style="font-size:14px">NGN-style questions <span class="muted" style="font-weight:400">(NCLEX formats: case studies, matrix, drop-down, ordering, highlight, bowtie)</span></b>
+    <div class="lenrow">${[["off", "Off"], ["mix", "Mix them in"], ["only", "NGN only"]].map(([v, t]) => `<button class="chip" data-act="ngn" data-v="${v}" aria-pressed="${m === v}">${t}</button>`).join("")}</div>
+    <p class="muted" style="font-size:13px">Written so far for: ${ts.map(t => esc(TOPICS[t])).join(", ")}.${m === "only" ? " NGN only studies just those lectures." : ""}</p>
+    ${m !== "off" && cases.length ? `<div class="row"><button class="btn" data-act="case">Do a full case study</button><span class="muted" style="font-size:13px">${cases.length} in your selection · one client, 6 questions in order</span></div>` : ""}</div>`;
 }
 function vHome(){
   const all = ALL, p = score(all), c = counts(all), started = ST().stats.n > 0;
@@ -372,19 +425,22 @@ function whyHTML(q){
 function sessTag(){
   const S = V.S; if (!S) return "";
   const n = V.view === "q" ? S.n + 1 : S.n;
-  const of = S.queue ? S.n + S.queue.length + (V.view === "q" ? 1 : 0) : S.len;
+  const of = S.queue || S.qlist ? S.n + (S.queue || S.qlist).length + (V.view === "q" ? 1 : 0) : S.len;
   return `<span class="muted mono" style="font-size:13px">${S.label ? esc(S.label) + " · " : ""}Question ${n}${of ? ` of ${of}` : ""}</span>`;
 }
 function qHead(){
   const k = V.k, x = ST().c[k], c = cat(x);
-  return `<div class="qhead"><div class="status"><span class="eyebrow">${esc(exName(EXAM_OF[tOf(k)]))} · ${esc(TOPICS[tOf(k)])}</span>${isHi(tOf(k), cOf(k)) ? `<span class="pill accent">Key concept</span>` : ""}</div>
+  return `<div class="qhead"><div class="status"><span class="eyebrow">${esc(exName(EXAM_OF[tOf(k)]))} · ${esc(TOPICS[tOf(k)])}</span>${isHi(tOf(k), cOf(k)) ? `<span class="pill accent">Key concept</span>` : ""}${NG.isNgn(V.q) ? `<span class="pill amber">NGN · ${esc(NG.LABEL[V.q.type])}</span>` : ""}</div>
   <span class="pill" style="color:${CAT[c][1] === "var(--line)" ? "var(--muted)" : CAT[c][1]}">${CAT[c][0]}</span></div>`;
 }
+function body(q, reveal){
+  if (NG.isNew(q)) return `${NG.caseHTML(q)}<div class="stem">${esc(q.q)}</div>${reveal ? "" : `<p class="muted" style="margin-top:-8px">${esc(NG.HINT[q.type])}</p>`}${NG.view(q, V.pick, V.order, reveal)}`;
+  return `${NG.caseHTML(q)}<div class="stem"${reveal ? ` style="font-size:clamp(18px,2.2vw,24px)"` : ""}>${esc(q.q)}</div>${!reveal && q.type === "sata" && !/select all/i.test(q.q) ? `<p class="muted" style="margin-top:-8px">Select all that apply.</p>` : ""}${optHTML(q, reveal)}`;
+}
 function vQ(){
-  const q = V.q, has = q.type === "sata" ? V.pick.length > 0 : V.pick != null;
+  const q = V.q, has = NG.isNew(q) ? NG.answered(q, V.pick) : q.type === "sata" ? V.pick.length > 0 : V.pick != null;
   return `<div class="card stack" style="gap:16px">${qHead()}
-    <div class="stem">${esc(q.q)}</div>${q.type === "sata" && !/select all/i.test(q.q) ? `<p class="muted" style="margin-top:-8px">Select all that apply.</p>` : ""}
-    ${optHTML(q, false)}
+    ${body(q, false)}
     <div class="stack" style="gap:8px"><div class="eyebrow">How sure are you? Be honest. This submits your answer.</div>
     <div class="conf">
       <button class="btn know" data-act="conf" data-c="know" ${has ? "" : "disabled"}>I know it<small>I could explain why</small></button>
@@ -395,16 +451,16 @@ function vQ(){
   <div class="row" style="justify-content:space-between"><button class="linkbtn" data-act="stop">Done for now</button>${sessTag()}</div>`;
 }
 function vRev(){
-  const q = V.q, R = V.res, last = (V.S.len && V.S.n >= V.S.len) || (V.S.queue && !V.S.queue.some(k => !RP.isMast(ST().c[k])));
+  const q = V.q, R = V.res, last = (V.S.len && V.S.n >= V.S.len) || (V.S.queue && !V.S.queue.some(k => !RP.isMast(ST().c[k]))) || (V.S.qlist && !V.S.qlist.length);
   const confT = { know: "I know it", think: "I think so", guess: "Guessing" }[R.conf];
   const moved = R.before !== R.after ? `<span class="pill">${CAT[R.before][0]}</span> → <span class="pill ${R.tone}">${CAT[R.after][0]}</span>` : `<span class="pill ${R.tone}">${CAT[R.after][0]}</span>`;
   return `<div class="card stack" style="gap:16px">${qHead()}
     <div class="row" style="justify-content:space-between"><div class="verdict ${R.ok ? "ok" : R.undone ? "" : "bad"}">${R.ok ? "Correct" : R.undone ? "Miss undone" : "Not quite"}</div><span class="muted" style="font-size:15px">You said: <b>${confT}</b></span></div>
     <div class="banner stack" style="gap:6px;${R.tone === "bad" ? "background:var(--bad-soft);border-color:var(--bad)" : R.tone === "ok" ? "background:var(--ok-soft);border-color:var(--ok)" : ""}"><div class="status"><b>${esc(cname(V.k))}</b> ${moved}</div><p>${esc(R.note)}</p></div>
-    <div class="stem" style="font-size:clamp(18px,2.2vw,24px)">${esc(q.q)}</div>
-    ${optHTML(q, true)}
+    ${NG.isNew(q) && !R.ok ? `<p class="muted">${esc(NG.scoreText(q, V.pick))}</p>` : ""}
+    ${body(q, true)}
     <div class="rationale">${esc(q.r)}</div>
-    ${whyHTML(q)}
+    ${NG.isNew(q) ? NG.whyHTML(q) : whyHTML(q)}
     <div class="row"><button class="btn primary big" data-act="next" id="nextBtn">${last ? "See how this session went" : "Next question"}</button>${!R.ok && !R.undone ? `<button class="btn" data-act="ov">I knew this, I misread or misclicked</button>` : ""}<button class="btn ghost" data-act="stop">Done for now</button></div>
   </div>
   <div class="row" style="justify-content:flex-end">${sessTag()}</div>`;
@@ -424,7 +480,7 @@ function vDone(){
     ${mk.length ? `<p class="muted" style="font-size:14px;margin-top:-8px">Practice what I missed asks each missed concept again on a different question.</p>` : ""}
     ${dz.length ? `<div class="card stack" style="gap:8px"><div class="eyebrow" style="color:var(--bad)">New in the danger zone: sure but wrong</div>${list(dz)}</div>` : ""}
     ${mast.length ? `<div class="card stack" style="gap:8px"><div class="eyebrow" style="color:var(--ok)">Mastered this session</div>${list(mast)}</div>` : ""}
-    <div class="card stack" style="gap:10px"><div class="eyebrow">The questions you did · tap one to see the answer</div><div class="qlist">${its.map(i => { const q = BANK[RP.QIX[i.qid]]; return q ? qRow(q, i.ok || i.undone, esc(TOPICS[q.t]) + (i.undone ? " · misread, undone" : "")) : ""; }).join("")}</div></div>
+    <div class="card stack" style="gap:10px"><div class="eyebrow">The questions you did · tap one to see the answer</div><div class="qlist">${its.map(i => { const q = RP.Q(i.qid); return q ? qRow(q, i.ok || i.undone, esc(TOPICS[q.t]) + (i.undone ? " · misread, undone" : "")) : ""; }).join("")}</div></div>
   </div>`;
 }
 function vLect(){
@@ -452,7 +508,7 @@ function render(){
    Times older than 32 answers ago are rounded to 16 so the code stays small. Fingerprints of ALL and BANK guard against
    two devices holding different question-bank versions (the question list is skipped, not refused, if only BANK differs). */
 const sig = t => { let h = 0; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return (h % 1679616).toString(36); };
-const ALLSIG = sig(ALL.join("~")), BANKSIG = sig(BANK.map(q => q.id).join("~"));
+const ALLSIG = sig(ALL.join("~")), BANKSIG = sig(RP.ALLQ.map(q => q.id).join("~"));
 const b64u = { enc(u8){ let s = ""; u8.forEach(b => s += String.fromCharCode(b)); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); },
   dec(t){ t = t.replace(/-/g, "+").replace(/_/g, "/"); const s = atob(t + "===".slice((t.length + 3) % 4)); return Uint8Array.from(s, c => c.charCodeAt(0)); } };
 async function pipe(u8, Stream){ return new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new Stream("deflate-raw"))).arrayBuffer()); }
@@ -486,7 +542,7 @@ async function unpackCode(code){
     const lv = +a[1] % 3, last = ns.step - p(a[2]);
     ns.c[k] = { lv, at: lv === 1 ? Math.min(last, ns.step - p(a[3])) : -99, last, n: p(a[4]), danger: +a[1] >= 3, lq: null, ts: p(a[5]) }; });
   if (qpart){ const qp = qpart.split(","); if (qp[0] === BANKSIG){ let j = -1;
-    qp.slice(1).forEach(e => { const a = e.split("."); j += p(a[0]); const q = BANK[j]; if (!q) return;
+    qp.slice(1).forEach(e => { const a = e.split("."); j += p(a[0]); const q = RP.ALLQ[j]; if (!q) return;
       const h = [+a[1], p(a[2]), p(a[3]), ns.step - p(a[4])]; ns.qh[q.id] = h; ns.seen[q.id] = Math.max(1, h[1] + h[2]); }); } }
   return ns;
 }
@@ -546,7 +602,15 @@ function keepOpen(){ const lp = $("#lectPick"); V.openLects = !!(lp && lp.open);
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-act]"); if (!b) return;
   const act = b.dataset.act;
-  if (act === "opt"){ const o = +b.dataset.o; if (V.q.type === "sata"){ V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); } else V.pick = o; render(); }
+  if (act === "ng"){ V.pick = NG.click(b, V.q, V.pick); render(); }
+  else if (act === "ngclear"){ V.pick = NG.blank(V.q); render(); }
+  else if (act === "ngtab"){ NG.setTab(+b.dataset.tab); render(); }
+  else if (act === "ngn"){ keepOpen(); RP.set({ ngn: b.dataset.v }); render(); }
+  else if (act === "case"){ const cs = Object.keys(NG.CASES).filter(c => ST().scopeT.includes(c.split("~")[0]));
+    const done = c => NG.ITEMS.filter(q => q.case === c).reduce((n, q) => n + (ST().seen[q.id] || 0), 0);
+    const min = Math.min(...cs.map(done)), pick = shuffle(cs.filter(c => done(c) === min))[0];
+    startSession({ qlist: NG.ITEMS.filter(q => q.case === pick), label: "Case study" }); }
+  else if (act === "opt"){ const o = +b.dataset.o; if (V.q.type === "sata"){ V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); } else V.pick = o; render(); }
   else if (act === "conf") submit(b.dataset.c);
   else if (act === "ov") override();
   else if (act === "next") startQ();
@@ -573,9 +637,10 @@ document.addEventListener("click", e => {
 });
 document.addEventListener("keydown", e => {
   if (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (V.view === "q"){ const n = parseInt(e.key, 10);
+  if (V.view === "q" && !NG.isNew(V.q)){ const n = parseInt(e.key, 10);
     if (n >= 1 && n <= V.order.length){ const o = V.order[n - 1]; if (V.q.type === "sata") V.pick = V.pick.includes(o) ? V.pick.filter(x => x !== o) : V.pick.concat(o); else V.pick = o; render(); } }
 });
+document.addEventListener("change", e => { const el = e.target; if (el.dataset && el.dataset.act === "ngsel" && V.view === "q"){ V.pick = NG.change(el, V.q, V.pick); render(); } });
 /* progress changed in another tab (say, a group room): refresh the numbers when you come back */
 window.addEventListener("storage", e => { if (e.key === RP.KEY && (V.view === "home" || V.view === "lect")){ RP.fresh(); render(); } });
 render();

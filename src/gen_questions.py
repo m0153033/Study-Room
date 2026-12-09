@@ -113,6 +113,81 @@ def load_refresh():
             emit(t, f"{t}_r{b.SET}_{n}", c, stem, o, a, r, w, sata, v)
 load_refresh()
 
+# ---------- NGN-style items (src/ngn/*.py): kept in their own list so the classic bank and group rooms never change ----------
+ngn_rows, ngn_cases, ngn_counts = [], {}, {}
+def split_opts(opts, where, n_right=None):
+    o, a, w = [], [], []
+    for i, x in enumerate(opts):
+        if x.startswith("*"): a.append(i); o.append(x[1:].split("||")[0].strip())
+        else:
+            txt, _, why = x.partition("||"); o.append(txt.strip()); w.append(why.strip()); assert why.strip(), ("needs || why", where, x)
+    if n_right is not None: assert len(a) == n_right, ("wrong number of * answers", where, opts)
+    return o, a, w
+def fmt_all(t, strs):
+    return format_question(strs, skip=SKIP.get(exam_of[t], ()), extra=EXTRA.get(t))
+import re as _re
+_only = os.environ.get("NGN_ONLY")   # check one file: NGN_ONLY=src/ngn/e5hiv.py
+for f in sorted(glob.glob(os.path.join(HERE, "ngn", "*.py"))):
+    if _only and os.path.abspath(f) != os.path.abspath(_only): continue
+    spec = importlib.util.spec_from_file_location("ngn_" + os.path.basename(f), f); b = importlib.util.module_from_spec(spec); spec.loader.exec_module(b)
+    t = b.T; assert t in concepts and concepts[t], ("NGN topic must already exist", t)
+    cases = getattr(b, "CASES", {}) or {}
+    for cid, cs in cases.items():
+        assert cs.get("title") and cs.get("tabs"), (f, cid)
+        flat = [cs["title"]] + [x for tab in cs["tabs"] for x in tab]
+        out = fmt_all(t, flat); ngn_cases[f"{t}~{cid}"] = {"title": out[0], "tabs": [[out[1 + 2 * i], out[2 + 2 * i]] for i in range(len(cs["tabs"]))]}
+    for n, it in enumerate(b.Q, 1):
+        where = (os.path.basename(f), n, it.get("type"))
+        ty, c = it["type"], it["c"]; assert c in concepts[t], ("unknown concept", where, c); assert it.get("q") and it.get("r"), where
+        d = {"id": f"{t}_n{n}", "t": t, "c": c, "type": ty}
+        if it.get("case"): assert it["case"] in cases, where; d["case"] = f"{t}~{it['case']}"
+        if ty in ("mc", "sata"):
+            o, a, w = split_opts(it["opts"], where)
+            if ty == "sata": assert len(a) >= 2 and "Select all that apply" in it["q"], where
+            else: assert len(a) == 1, where
+            strs = [it["q"]] + o + [it["r"]] + w; k = len(o)
+            out = fmt_all(t, strs); d.update(q=out[0], o=out[1:1 + k], a=a if ty == "sata" else a[0], r=out[1 + k], w=out[2 + k:])
+        elif ty == "matrix":
+            cols, mrows = it["cols"], it["rows"]; assert 2 <= len(cols) <= 4 and 3 <= len(mrows) <= 7, where
+            for r_ in mrows: assert len(r_) == 3 and 0 <= r_[1] < len(cols) and r_[2].strip(), (where, r_)
+            assert len({r_[1] for r_ in mrows}) >= 2, ("matrix answers all in one column", where)
+            strs = [it["q"]] + cols + [r_[0] for r_ in mrows] + [r_[2] for r_ in mrows] + [it["r"]]
+            out = fmt_all(t, strs); nc, nr = len(cols), len(mrows)
+            d.update(q=out[0], cols=out[1:1 + nc], rows=out[1 + nc:1 + nc + nr], a=[r_[1] for r_ in mrows], rw=out[1 + nc + nr:1 + nc + 2 * nr], r=out[-1])
+        elif ty == "cloze":
+            blanks = sorted(set(int(x) for x in _re.findall(r"\{(\d+)\}", it["text"])))
+            assert blanks == list(range(len(it["opts"]))) and blanks, ("cloze blanks vs opts", where)
+            parts = [split_opts(ol, where, 1) for ol in it["opts"]]
+            strs = [it["q"], it["text"]] + [x for o, a, w in parts for x in o + w] + [it["r"]]
+            out = fmt_all(t, strs); i = 2; O, A, Wd = [], [], []
+            for o, a, w in parts:
+                O.append(out[i:i + len(o)]); i += len(o); Wd.append(out[i:i + len(w)]); i += len(w); A.append(a[0])
+            d.update(q=out[0], text=out[1], opts=O, a=A, w=Wd, r=out[-1])
+        elif ty == "order":
+            items = it["items"]; assert 3 <= len(items) <= 6, where
+            out = fmt_all(t, [it["q"]] + items + [it["r"]]); d.update(q=out[0], items=out[1:-1], r=out[-1])
+        elif ty == "highlight":
+            segs = _re.split(r"(\[\[.*?\]\])", it["text"]); S = []
+            for sg in segs:
+                if not sg: continue
+                if sg.startswith("[["): body = sg[2:-2]; S.append([body[1:] if body.startswith("*") else body, 2 if body.startswith("*") else 1])
+                else: S.append([sg, 0])
+            nsel, nok = sum(1 for x in S if x[1]), sum(1 for x in S if x[1] == 2)
+            assert 4 <= nsel <= 10 and 1 <= nok < nsel, ("highlight counts", where, nsel, nok)
+            out = fmt_all(t, [it["q"]] + [x[0] for x in S] + [it["r"]])
+            d.update(q=out[0], segs=[[out[1 + i], S[i][1]] for i in range(len(S))], r=out[-1])
+        elif ty == "bowtie":
+            P = {}
+            for key, k_ok, k_n in (("cond", 1, 4), ("act", 2, 5), ("mon", 2, 5)):
+                assert len(it[key]) == k_n, (where, key); P[key] = split_opts(it[key], (where, key), k_ok)
+            strs = [it["q"]] + [x for key in ("cond", "act", "mon") for x in P[key][0] + P[key][2]] + [it["r"]]
+            out = fmt_all(t, strs); i = 1
+            for key in ("cond", "act", "mon"):
+                o, a, w = P[key]; d[key] = out[i:i + len(o)]; i += len(o); d[key + "W"] = out[i:i + len(w)]; i += len(w); d[key + "A"] = a if key != "cond" else a[0]
+            d.update(q=out[0], r=out[-1])
+        else: raise AssertionError(("unknown NGN type", where))
+        ngn_rows.append(json.dumps(d, ensure_ascii=False) + ","); ngn_counts[t] = ngn_counts.get(t, 0) + 1
+
 # ---------- write ----------
 for e in EXAMS:
     for t in e["topics"]: concepts.setdefault(t, {}); hi.setdefault(t, [])
@@ -133,6 +208,13 @@ const HI = {json.dumps({t: hi[t] for t in order})};
 const BANK = [
 {chr(10).join(body)}
 ];
+/* NGN-style items: only Study on my own and the Practice exam use these, when the switch is on. */
+const NGNCASES = {json.dumps(ngn_cases, ensure_ascii=False)};
+const NGN = [
+{chr(10).join(ngn_rows)}
+];
 """
+assert sum(len(v) for v in rows.values()) == sum(counts.values()) > 0, "question rows lost before writing"
 open(OUT, "w", encoding="utf-8").write(js)
 print({e["name"]: {t: counts.get(t, 0) for t in e["topics"]} for e in EXAMS})
+if ngn_counts: print("NGN:", ngn_counts)
